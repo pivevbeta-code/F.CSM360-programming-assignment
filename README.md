@@ -73,7 +73,7 @@ Pause болон game over дэлгэц дээрх товчлууруудыг mo
 ## Файлын бүтэц
 
 ```text
-neon-type-defender/
+F.CSM360-programming-assignment/
 ├── README.md
 ├── requirements.txt
 ├── src/
