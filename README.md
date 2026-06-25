@@ -36,8 +36,8 @@
 Mac дээр Terminal нээгээд дараах алхмуудыг ажиллуулна.
 
 ```bash
-git clone <your-repository-url>
-cd neon-type-defender
+git clone https://github.com/pivevbeta-code/F.CSM360-programming-assignment.git
+cd F.CSM360-programming-assignment
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -47,7 +47,6 @@ python src/main.py
 Хэрэв аль хэдийн татсан folder дээр ажиллуулж байгаа бол зөвхөн:
 
 ```bash
-cd neon-type-defender
 source .venv/bin/activate
 python src/main.py
 ```
