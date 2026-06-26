@@ -45,6 +45,7 @@ PURPLE = (140, 108, 255)  # WPM өнгө
 ORANGE = (255, 148, 60)  # flame өнгө
 
 FINGER_AREAS = [  # keyboard area map
+    # Tutorial болон weak-area result-д ашиглах хурууны бүсүүд.
     ("Left pinky", "Q A Z", GREEN),
     ("Left ring", "W S X", YELLOW),
     ("Left middle", "E D C", PINK),
@@ -183,6 +184,7 @@ class WordBank:  # үгийн сан
         self.used_this_level.clear()  # used list цэвэрлэнэ
 
     def next_word(self, level):  # дараагийн үг сонгоно
+        # Level өсөхөд арай урт үг сонгогдохоор filter хийнэ.
         min_len = 3 + min(level // 3, 3)  # доод урт
         max_len = 6 + min(level // 2, 6)  # дээд урт
         candidates = [
@@ -191,6 +193,7 @@ class WordBank:  # үгийн сан
         ]
 
         if not candidates:
+            # Тухайн level-ийн үг дуусвал дахин сонгоно.
             self.used_this_level.clear()  # давталт зөвшөөрнө
             candidates = [word for word in self.words if min_len <= len(word) <= max_len]  # уртаар filter
         if not candidates:
@@ -218,6 +221,7 @@ class FallingWord:  # унах үг
         return self.remaining.casefold().startswith(letter.casefold())  # үсэг таарсан эсэх
 
     def type_letter(self, letter):  # нэг үсэг бичнэ
+        # Дараагийн зөв үсэг орж ирвэл remaining text-ээс нэг үсэг хасна.
         if not self.first_letter_matches(letter):
             return False
         self.remaining = self.remaining[1:]  # эхний үсэг хасна
@@ -228,6 +232,7 @@ class FallingWord:  # унах үг
         return len(self.remaining) == 0  # үлдсэн үсэггүй
 
     def update(self, dt):  # байрлал шинэчилнэ
+        # Үг доош унаж, бага зэрэг хажуу тийш drift хөдөлгөөнтэй байна.
         self.y += self.speed * dt  # доош хөдөлгөнө
         self.x += self.drift * dt  # хажуу тийш хөдөлгөнө
         if self.x < 45 or self.x > WIDTH - 45:
@@ -235,6 +240,7 @@ class FallingWord:  # унах үг
         self.hit_flash = max(0.0, self.hit_flash - dt)  # timer багасгана
 
     def draw(self, surface, font, cache, accent):  # үгийг зурна
+        # Бичсэн хэсэг болон үлдсэн хэсгийг тусдаа өнгөөр харуулна.
         typed_count = len(self.text) - len(self.remaining)  # бичсэн тоо
         typed_text = self.text[:typed_count]  # бичсэн хэсэг
         left = cache.render(font, typed_text, GREEN if self.locked else MUTED)  # бичсэн text
@@ -246,6 +252,7 @@ class FallingWord:  # унах үг
         y0 = int(self.y)  # y байрлал
 
         meteor_color = YELLOW if self.locked else accent  # солирын өнгө
+        # Үгийн урд жижиг солир зурж, унаж байгаа мэдрэмж өгнө.
         meteor_x = max(10, x0 - 16)  # солирын x
         meteor_y = y0 + 14  # солирын y
         flame = [
@@ -313,12 +320,14 @@ class ScoreKeeper:  # score stats
         self.finger_mistakes = {name: 0 for name, _, _ in FINGER_AREAS}  # finger mistakes
 
     def add_hit(self):  # зөв даралт нэмнэ
+        # Зөв үсэг бүр дээр combo өсөж, оноо бага багаар нэмэгдэнэ.
         self.typed += 1  # typed нэмнэ
         self.correct += 1  # correct нэмнэ
         self.combo += 1  # combo нэмнэ
         self.score += 5 + min(self.combo, 20)  # оноо нэмнэ
 
     def add_mistake(self):  # алдаа нэмнэ
+        # Буруу товч дарахад accuracy буурч, combo тасарна.
         self.typed += 1  # typed нэмнэ
         self.mistakes += 1  # mistake нэмнэ
         self.combo = 0  # combo reset
@@ -333,18 +342,21 @@ class ScoreKeeper:  # score stats
             self.add_finger_mistake(letter)  # үсэг бүрийг тоолно
 
     def weak_finger_area(self):  # хамгийн сул area
+        # Тоглолтын дараа хамгийн их алдсан хурууны бүсийг буцаана.
         finger, count = max(self.finger_mistakes.items(), key=lambda item: item[1])  # их алдаа
         if count == 0:
             return "None"
         return f"{finger} ({FINGER_KEYS[finger]})"
 
     def finish_word(self, word):  # үг дуусгана
+        # Үг бүрэн бичигдсэн үед bonus оноо болон level progress нэмнэ.
         bonus = len(word.text) * 8 + self.combo * 2  # bonus оноо
         self.score += bonus  # bonus нэмнэ
         self.words_cleared += 1  # progress нэмнэ
         self.total_cleared += 1  # total нэмнэ
 
     def lose_life(self, word=None):  # амь хасна
+        # Үг Earth border давбал амь хасаж, үлдсэн үсгийг missed гэж тооцно.
         self.lives -= 1  # нэг амь хасна
         self.combo = 0  # combo reset
         if word is not None:
@@ -365,6 +377,7 @@ class ScoreKeeper:  # score stats
         return self.level * 8  # хэрэгтэй үг
 
     def maybe_level_up(self):  # level нэмэх эсэх
+        # Шаардлагатай үгийн тоо хүрвэл дараагийн level рүү шилжинэ.
         needed = self.needed_words_for_level()  # goal авна
         if self.words_cleared >= needed:
             self.level += 1  # level нэмнэ
@@ -377,6 +390,7 @@ class ScoreKeeper:  # score stats
 
 class TypingGame:  # үндсэн game class
     def __init__(self):  # game object эхлүүлнэ
+        # Pygame window, font, state, score зэрэг үндсэн object-ууд энд бэлдэгдэнэ.
         pygame.init()  # pygame эхлүүлнэ
         pygame.display.set_caption("Neon Type Defender")  # window title
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))  # game window
@@ -420,6 +434,7 @@ class TypingGame:  # үндсэн game class
         return pygame.font.SysFont(None, size)  # default font
 
     def start_game(self, language):  # шинэ тоглолт эхэлнэ
+        # Сонгосон хэл/difficulty-ээр шинэ тоглолт эхлүүлнэ.
         self.language = language  # сонгосон хэл
         words = ENGLISH_WORDS if language == "en" else load_mongolian_words()  # үгийн сан
         self.word_bank = WordBank(words)  # word bank
@@ -442,14 +457,17 @@ class TypingGame:  # үндсэн game class
         return self.difficulty_setting()["accent"]  # accent өнгө
 
     def spawn_interval(self):  # spawn delay
+        # Level өсөх тусам шинэ үг гарах хугацаа багасна.
         setting = self.difficulty_setting()  # setting авна
         base = 1.95 - self.score.level * 0.16  # level-ээр багасна
         return max(setting["min_interval"], base * setting["spawn"])  # min delay
 
     def word_speed(self):  # үгийн хурд
+        # Үгийн унах хурд level болон difficulty-ээс хамаарна.
         return int((50 + self.score.level * 10) * self.difficulty_setting()["speed"])  # speed тооцно
 
     def spawn_count(self):  # хэдэн үг гарах
+        # Difficulty болон level өсөхөд нэг дор гарах үгийн тоо нэмэгдэнэ.
         if self.difficulty == "hard":  # hard logic
             if self.score.level >= 5 and random.random() < 0.35:
                 return 3  # hard өндөр level дээр 3 үг
@@ -469,6 +487,7 @@ class TypingGame:  # үндсэн game class
         return 1  # normal эхэндээ 1 үг
 
     def spawn_word(self):  # шинэ үг гаргана
+        # Random үг сонгоод дэлгэцийн дээд хэсгээс унагаж эхлүүлнэ.
         text = self.word_bank.next_word(self.score.level)  # үг сонгоно
         width, _ = self.font_mid.size(text)  # text өргөн
         margin = max(55, width // 2 + 20)  # захын зай
@@ -487,16 +506,19 @@ class TypingGame:  # үндсэн game class
         self.shot_end = (int(x), int(y))  # target цэг
 
     def mission_complete(self):  # ялалт шалгана
+        # MAX_LEVEL goal хүрвэл mission complete болно.
         needed = self.score.needed_words_for_level()  # goal
         return self.score.level >= MAX_LEVEL and self.score.words_cleared >= needed  # goal биелсэн
 
     def finish_game(self, won=False):  # тоглоом дуусгана
+        # Тоглоом дуусах үед result screen рүү шилжиж high score хадгална.
         self.won = won  # result төрөл
         self.state = "game_over"  # result screen
         save_highscore(self.score.score)  # high score хадгална
         self.score.highscore = max(self.score.highscore, self.score.score)  # high score update
 
     def result_rank(self):  # rank тооцно
+        # Accuracy болон устгасан үгийн тоогоор энгийн rank гаргана.
         accuracy = self.score.accuracy()  # accuracy авна
         if self.won and accuracy >= 90:
             return "A"
@@ -535,6 +557,7 @@ class TypingGame:  # үндсэн game class
         ]  # буцах button
 
     def handle_menu_mouse(self, event):  # menu mouse event
+        # Hover highlight, click нь сонголтыг батална.
         if event.type == pygame.MOUSEMOTION:
             for index, (rect, _) in enumerate(self.menu_button_rects()):
                 if rect.collidepoint(event.pos):
@@ -554,6 +577,7 @@ class TypingGame:  # үндсэн game class
                     self.start_game(language)  # тоглоом эхэлнэ
 
     def handle_menu_key(self, event):  # menu keyboard event
+        # Keyboard-оор хэл, difficulty, tutorial, start сонгох хэсэг.
         if event.key in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_TAB):
             self.menu_index = 1 - self.menu_index  # хэл солино
         elif event.key == pygame.K_1:
@@ -575,12 +599,14 @@ class TypingGame:  # үндсэн game class
             sys.exit()
 
     def find_target(self, letter):  # target үг хайна
+        # Эхний үсгээр таарсан үгсээс хамгийн доорхыг онилно.
         matches = [word for word in self.words if word.first_letter_matches(letter)]  # таарах үгс
         if not matches:
             return None
         return max(matches, key=lambda word: word.y)  # хамгийн ойр үг
 
     def handle_play_key(self, event):  # тоглох үеийн key
+        # Тоглох үед бүх keyboard input энд орж target, score, effect-ийг шинэчилнэ.
         if event.key == pygame.K_ESCAPE:
             pygame.quit()
             sys.exit()
@@ -592,11 +618,13 @@ class TypingGame:  # үндсэн game class
         if len(letter) != 1 or not letter.isalpha():
             return
 
+        # Target байхгүй үед эхний үсгээр active үг сонгож lock хийнэ.
         if self.target is None or self.target.completed():
             self.target = self.find_target(letter)  # target хайна
             if self.target:
                 self.target.locked = True  # target lock
 
+        # Буруу үсэг бол mistake, weak finger area, red flash нэмэгдэнэ.
         expected_letter = letter  # default key
         if self.target and self.target.remaining:
             expected_letter = self.target.remaining[0]  # бичих ёстой key
@@ -606,11 +634,13 @@ class TypingGame:  # үндсэн game class
             self.flash_timer = 0.22  # flash асаана
             return
 
+        # Зөв үсэг бол score нэмээд laser болон жижиг particle effect гаргана.
         self.score.add_hit()  # зөв үсэг дарсан тул оноо болон combo нэмэгдэнэ
         self.fire_at(self.target.x, self.target.y + 10)  # laser
         self.burst(self.target.x, self.target.y + 10, 4)  # жижиг effect
 
         if self.target.completed():
+            # Үг дуусвал list-ээс хасаад mission эсвэл level-up шалгана.
             self.score.finish_word(self.target)  # үг дуусгана
             self.burst(self.target.x, self.target.y + 10, 16)  # дэлбэрэлт
             if self.target in self.words:
@@ -651,6 +681,7 @@ class TypingGame:  # үндсэн game class
         ]
 
     def run_action(self, action):  # button action
+        # Pause, result, tutorial button-ууд нэг action нэрээр энд ажиллана.
         if action == "continue":
             self.state = "playing"  # үргэлжлүүлнэ
         elif action == "restart":
@@ -664,6 +695,7 @@ class TypingGame:  # үндсэн game class
             sys.exit()
 
     def handle_action_mouse(self, event, buttons):  # button click
+        # Дэлгэц бүр өөр button list явуулж, click таарсан action-г ажиллуулна.
         if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
             return
         for rect, action, _ in buttons:
@@ -672,11 +704,13 @@ class TypingGame:  # үндсэн game class
                 return
 
     def handle_events(self):  # бүх event шалгана
+        # Pygame event queue-ээс keyboard, mouse, quit event-үүдийг авна.
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 pygame.quit()
                 sys.exit()
 
+            # Mouse click-ийг тухайн state-д тохирох handler руу салгаж өгнө.
             if self.state == "menu" and event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
                 self.handle_menu_mouse(event)  # menu mouse
                 continue
@@ -693,6 +727,7 @@ class TypingGame:  # үндсэн game class
             if event.type != pygame.KEYDOWN:
                 continue
 
+            # Keyboard input-ийг current state-ээр нь тус тусад нь боловсруулна.
             if self.state == "menu":
                 self.handle_menu_key(event)  # menu key
             elif self.state == "tutorial":
@@ -715,6 +750,7 @@ class TypingGame:  # үндсэн game class
                 self.handle_game_over_key(event)  # result key
 
     def update(self, dt):  # game update
+        # Frame бүр дээр timer, particle, үгний хөдөлгөөн шинэчлэгдэнэ.
         self.flash_timer = max(0.0, self.flash_timer - dt)  # flash timer
         self.level_message = max(0.0, self.level_message - dt)  # level timer
         self.shot_timer = max(0.0, self.shot_timer - dt)  # laser timer
@@ -726,12 +762,14 @@ class TypingGame:  # үндсэн game class
         if self.state != "playing":
             return
 
+        # Spawn timer хүрэхэд difficulty/level-ээр тохирох тооны шинэ үг гаргана.
         self.spawn_timer += dt  # spawn timer
         if self.spawn_timer >= self.spawn_interval():
             self.spawn_timer = 0.0  # timer reset
             for _ in range(self.spawn_count()):
                 self.spawn_word()  # үг гаргана
 
+        # Үг бүрийг хөдөлгөж, Earth border давсан эсэхийг шалгана.
         for word in list(self.words):
             word.update(dt)  # үг хөдөлгөнө
             if word.y >= DANGER_LINE:
@@ -787,6 +825,7 @@ class TypingGame:  # үндсэн game class
         self.screen.blit(text, text.get_rect(center=rect.center))  # голлуулна
 
     def draw_menu(self):  # menu зурна
+        # Эхлэх дэлгэц: хэл, difficulty, tutorial сонголтуудыг харуулна.
         self.draw_background()  # background
         accent = self.mode_color()  # accent өнгө
         title = self.cache.render(self.font_big, "NEON TYPE DEFENDER", accent)  # title render
@@ -795,6 +834,7 @@ class TypingGame:  # үндсэн game class
         subtitle = self.cache.render(self.font_small, "Choose language / Тоглох хэлээ сонгоно уу", MUTED)  # subtitle
         self.screen.blit(subtitle, subtitle.get_rect(center=(WIDTH // 2, 212)))  # subtitle байрлуулна
 
+        # Language buttons: hover нь зөвхөн харагдах байдлыг өөрчилнө.
         buttons = [("1  ENGLISH", "en"), ("2  МОНГОЛ", "mn")]  # language labels
         mouse = pygame.mouse.get_pos()  # mouse байрлал
         self.menu_buttons = self.menu_button_rects()  # button rects
@@ -811,6 +851,7 @@ class TypingGame:  # үндсэн game class
             text = self.cache.render(self.font_mid, label, WHITE if selected else MUTED)  # text render
             self.screen.blit(text, text.get_rect(center=rect.center))  # text голлуулна
 
+        # Difficulty buttons: Easy/Normal/Hard-ийн сонгосон өнгийг харуулна.
         diff_label = self.cache.render(self.font_tiny, "Difficulty", MUTED)  # difficulty label
         self.screen.blit(diff_label, diff_label.get_rect(center=(WIDTH // 2, 350)))  # label байрлуулна
         for rect, difficulty in self.difficulty_button_rects():
@@ -838,6 +879,7 @@ class TypingGame:  # үндсэн game class
             self.draw_action_button(rect, f"T  {label}")  # tutorial button
 
     def draw_tutorial(self):  # tutorial зурна
+        # Tutorial screen нь keyboard area-г өнгөөр ялгаж, хурууны байрлалыг заана.
         self.draw_background()  # background
         accent = self.mode_color()  # accent
         title = self.cache.render(self.font_big, "KEYBOARD TUTORIAL", accent)  # title
@@ -846,6 +888,7 @@ class TypingGame:  # үндсэн game class
         intro = self.cache.render(self.font_small, "Colors show which finger controls each key area.", WHITE)  # intro
         self.screen.blit(intro, intro.get_rect(center=(WIDTH // 2, 155)))  # intro байрлуулна
 
+        # Keyboard rows-ийг QWERTY layout шиг шаталж байрлуулна.
         finger_colors = {name: color for name, _, color in FINGER_AREAS}  # finger colors
         rows = [
             ("QWERTYUIOP", 190, 0),
@@ -870,12 +913,14 @@ class TypingGame:  # үндсэн game class
                 if key in ("F", "J"):
                     pygame.draw.circle(self.screen, color, (rect.centerx, rect.bottom - 6), 2)  # home dot
 
+        # Space товчийг эрхий хуруунуудын хэсэг гэж тусад нь харуулна.
         space = pygame.Rect(WIDTH // 2 - 115, 333, 230, 28)  # space rect
         pygame.draw.rect(self.screen, darken(YELLOW, 0.22), space, border_radius=7)  # space fill
         pygame.draw.rect(self.screen, YELLOW, space, 2, border_radius=7)  # space border
         space_text = self.cache.render(self.font_small, "SPACE - thumbs", WHITE)  # space text
         self.screen.blit(space_text, space_text.get_rect(center=space.center))  # text байрлуулна
 
+        # Доорх legend нь өнгө бүр ямар хуруунд хамаарахыг тайлбарлана.
         left_hand = self.cache.render(self.font_small, "Left hand", GREEN)  # left title
         right_hand = self.cache.render(self.font_small, "Right hand", CYAN)  # right title
         self.screen.blit(left_hand, (138, 382))  # left байрлуулна
@@ -902,6 +947,7 @@ class TypingGame:  # үндсэн game class
             self.draw_action_button(rect, label, True)  # back button
 
     def draw_hud(self):  # HUD зурна
+        # Дээд HUD нь гол хэмжүүрүүдийг харуулна.
         accent = self.mode_color()  # HUD accent
         pygame.draw.rect(self.screen, PANEL, (0, 0, WIDTH, TOP_BAR))  # top panel
         pygame.draw.line(self.screen, accent, (0, TOP_BAR - 2), (WIDTH, TOP_BAR - 2), 2)  # салгах line
@@ -917,6 +963,7 @@ class TypingGame:  # үндсэн game class
         self.draw_label_value(pygame.Rect(716, 11, 116, 55), "MODE", mode, accent)  # mode
 
     def draw_status_panel(self):  # доод panel зурна
+        # Доод panel нь current target, level progress, mission progress харуулна.
         accent = self.mode_color()  # accent
         rect = pygame.Rect(18, HEIGHT - 82, 260, 56)  # target panel
         pygame.draw.rect(self.screen, (12, 18, 34), rect, border_radius=7)  # panel fill
@@ -955,6 +1002,7 @@ class TypingGame:  # үндсэн game class
         self.screen.blit(pause_hint, (WIDTH - pause_hint.get_width() - 18, HEIGHT - 26))  # hint байрлуулна
 
     def draw_ship(self):  # spaceship зурна
+        # Player ship нь дэлхийн border-ийг хамгаалж байгаа төв объект.
         accent = self.mode_color()  # ship accent
         center_x = WIDTH // 2  # ship төв
 
@@ -990,6 +1038,7 @@ class TypingGame:  # үндсэн game class
         pygame.draw.arc(self.screen, darken(accent, 0.65), (center_x - 55, PLAYER_Y - 45, 110, 70), math.pi, math.tau, 1)  # shield
 
     def draw_laser(self):  # laser зурна
+        # Зөв үсэг дарахад ship-ээс target руу богино laser line татна.
         if self.shot_timer <= 0:
             return
         accent = self.mode_color()  # laser өнгө
@@ -1000,6 +1049,7 @@ class TypingGame:  # үндсэн game class
         pygame.draw.circle(self.screen, accent, self.shot_end, 4, 1)  # hit circle
 
     def draw_game(self):  # тоглох дэлгэц
+        # Gameplay screen-ийг background, HUD, ship, words, effects гэсэн дарааллаар зурна.
         self.draw_background()  # background
         self.draw_hud()  # HUD
 
@@ -1024,6 +1074,7 @@ class TypingGame:  # үндсэн game class
             self.screen.blit(flash, (0, 0))  # flash зурна
 
     def draw_pause(self):  # pause дэлгэц
+        # Pause үед тоглоомын ард dark overlay тавиад clickable buttons харуулна.
         self.draw_game()  # арын game
         overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)  # overlay
         overlay.fill((0, 0, 0, 150))  # dark layer
@@ -1042,6 +1093,7 @@ class TypingGame:  # үндсэн game class
         self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, 512)))  # hint байрлуулна
 
     def draw_game_over(self):  # result дэлгэц
+        # Төгсгөлийн дэлгэц нь score, rank, weak area, restart/menu buttons харуулна.
         self.draw_background()  # background
         title_text = "MISSION COMPLETE" if self.won else "GAME OVER"  # title text
         title_color = GREEN if self.won else RED  # title өнгө
@@ -1070,6 +1122,7 @@ class TypingGame:  # үндсэн game class
         self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, 500)))  # hint байрлуулна
 
     def draw(self):  # state-ээр зурна
+        # Current state ямар байна, түүнд тохирох дэлгэцийг зурна.
         if self.state == "menu":
             self.draw_menu()  # menu screen
         elif self.state == "tutorial":
@@ -1083,6 +1136,7 @@ class TypingGame:  # үндсэн game class
         pygame.display.flip()  # frame-ийг дэлгэцэнд гаргана
 
     def run(self):  # main loop
+        # Үндсэн loop: frame time авах, input шалгах, update хийх, draw хийх.
         while True:
             dt = self.clock.tick(FPS) / 1000.0  # frame time секундээр
             self.handle_events()  # input шалгана
