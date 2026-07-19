@@ -3,5 +3,6 @@ __pycache__/
 *.pyc
 .DS_Store
 
-# Тоглоом ажилласны дараа автоматаар үүснэ
+# Created automatically by the game after a play session.
 highscore.json
+progress.json
