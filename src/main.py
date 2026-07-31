@@ -40,6 +40,11 @@ PAUSE_KEY = pygame.K_SPACE  # зөвхөн pause дэлгэц дээр үргэ�
 # Анхаар: зай нь бичих товч тул тоглох үед pause хийхгүй. Тоглохдоо ESC-ээр зогсооно.
 SPACE_REFLEX_HINTS = 2  # зай дарсныг зүгээр гэж хэдэн удаа тайлбарлах
 
+PROFILE_COUNT = 12  # нэг компьютер дээр хадгалах сурагчийн тоо
+PROGRESS_VERSION = 2  # progress.json-ий бүтцийн хувилбар
+NAME_MAX_LENGTH = 14  # нэрний хамгийн их урт
+LAYOUT_WARNING_STREAK = 3  # хэдэн буруу хэлний товчийн дараа анхааруулах
+
 BOOST_LESSON_ID = "boost"  # сул товчны дасгалын id
 BOOST_GOAL = 10  # сул товчны дасгалын target тоо
 BREAK_SECONDS = 600  # 10 минут дасгалласны дараа амралт санал болгоно
@@ -411,6 +416,17 @@ UI_TEXT = {  # тоглогчид харагдах бүх text
         "coach_two_hands": "Use both hands - one hand is resting",
         "break_time": "You have practiced 10 minutes - take a short break!",
         "finger_number_legend": "1 pinky   2 ring   3 middle   4 index   T thumb",
+        "who_are_you": "Who is playing?",
+        "student": "Student",
+        "profile_hint": "Click your name. Everyone's stars are saved separately.",
+        "change_student": "Change student",
+        "rename": "Rename",
+        "rename_title": "Type your name",
+        "rename_hint": "ENTER: save    ESC: cancel",
+        "layout_title": "WRONG KEYBOARD LANGUAGE",
+        "layout_switch": "Switch the keyboard to {language}",
+        "layout_shortcut": "Ctrl + Space  (Windows)     Cmd + Space  (Mac)",
+        "layout_safe": "Do not worry - these presses are not counted as mistakes",
         "great_job": "GREAT JOB!",
         "almost_there": "ALMOST THERE",
         "practice_next": "Practice next",
@@ -571,6 +587,17 @@ UI_TEXT = {  # тоглогчид харагдах бүх text
         "coach_two_hands": "Хоёр гараа ашигла - нэг гар нь чөлөөтэй байна",
         "break_time": "10 минут дасгаллаа - бага зэрэг амсхийгээрэй!",
         "finger_number_legend": "1 чигчий   2 ядам   3 дунд   4 долоовор   T эрхий",
+        "who_are_you": "Хэн тоглох вэ?",
+        "student": "Сурагч",
+        "profile_hint": "Нэр дээрээ дар. Хүн бүрийн од тусад нь хадгалагдана.",
+        "change_student": "Сурагч солих",
+        "rename": "Нэр солих",
+        "rename_title": "Нэрээ бич",
+        "rename_hint": "ENTER: хадгалах    ESC: болих",
+        "layout_title": "ГАРЫН ХЭЛ БУРУУ БАЙНА",
+        "layout_switch": "Гарын хэлээ {language} болго",
+        "layout_shortcut": "Ctrl + Space  (Windows)     Cmd + Space  (Mac)",
+        "layout_safe": "Санаа зоволтгүй - эдгээр даралтыг алдаа гэж тооцохгүй",
         "great_job": "БАЯР ХҮРГЭЕ!",
         "almost_there": "БАГА ЗЭРЭГ ДУТЛАА",
         "practice_next": "Дараа дасгаллах",
@@ -947,14 +974,8 @@ def clean_key_stats(raw):  # хадгалсан товч тутмын стати
     return stats
 
 
-def load_progress():  # training progress уншина
+def sanitize_progress(saved):  # нэг сурагчийн progress-ийг шүүнэ
     progress = default_progress()  # алдаа гарвал ашиглах утга
-    try:
-        with PROGRESS_FILE.open("r", encoding="utf-8") as file:
-            saved = json.load(file)  # JSON уншина
-    except (OSError, ValueError, TypeError, json.JSONDecodeError):
-        return progress
-
     if not isinstance(saved, dict):
         return progress
     for language, lessons in TRAINING_LESSONS.items():
@@ -973,12 +994,58 @@ def load_progress():  # training progress уншина
     return progress
 
 
-def save_progress(progress):  # training progress хадгална
+def empty_profiles():  # хоосон 12 сурагчийн байр
+    return [{"name": "", "data": default_progress()} for _ in range(PROFILE_COUNT)]
+
+
+def load_profiles():  # бүх сурагчийн progress-ийг уншина
+    # Нэг компьютерийг хэд хэдэн сурагч хуваан ашигладаг тул явцыг тусад нь хадгална.
+    profiles = empty_profiles()  # анхны утга
+    last = 0  # сүүлд тоглосон сурагч
+    try:
+        with PROGRESS_FILE.open("r", encoding="utf-8") as file:
+            saved = json.load(file)  # JSON уншина
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return profiles, last
+
+    if not isinstance(saved, dict):
+        return profiles, last
+
+    raw_profiles = saved.get("profiles")
+    if not isinstance(raw_profiles, list):
+        # Хуучин (нэг хүний) файлыг эхний сурагч руу шилжүүлнэ - явц алдагдахгүй.
+        profiles[0]["data"] = sanitize_progress(saved)
+        return profiles, last
+
+    for index, entry in enumerate(raw_profiles[:PROFILE_COUNT]):
+        if not isinstance(entry, dict):
+            continue
+        name = entry.get("name", "")
+        profiles[index]["name"] = name[:NAME_MAX_LENGTH] if isinstance(name, str) else ""
+        profiles[index]["data"] = sanitize_progress(entry.get("data", {}))
+    try:
+        last = int(saved.get("last", 0))
+    except (TypeError, ValueError):
+        last = 0
+    return profiles, clamp(last, 0, PROFILE_COUNT - 1)
+
+
+def save_profiles(profiles, last=0):  # бүх сурагчийн progress-ийг хадгална
+    payload = {
+        "version": PROGRESS_VERSION,
+        "last": last,
+        "profiles": [{"name": entry["name"], "data": entry["data"]} for entry in profiles],
+    }
     try:
         with PROGRESS_FILE.open("w", encoding="utf-8") as file:
-            json.dump(progress, file, ensure_ascii=False, indent=2)  # JSON бичнэ
+            json.dump(payload, file, ensure_ascii=False, indent=2)  # JSON бичнэ
     except OSError:
         return  # хадгалалтгүй байсан ч game зогсохгүй
+
+
+def load_progress():  # эхний сурагчийн progress (энгийн хандалт)
+    profiles, _ = load_profiles()
+    return profiles[0]["data"]
 
 
 def load_mongolian_words():  # Монгол үг уншина
@@ -1014,6 +1081,21 @@ def find_font_path():  # тохирох font хайна
 
 def clamp(value, low, high):  # утга хязгаарлана
     return max(low, min(high, value))  # min/max барина
+
+
+def is_cyrillic(letter):  # Кирилл үсэг эсэх
+    return "Ѐ" <= letter <= "ӿ"  # Кирилл Unicode блок (ө, ү багтана)
+
+
+def wrong_keyboard_layout(letter, language):  # системийн гарын хэл буруу байна уу
+    # Монгол хичээл дээр Латин үсэг ирвэл сурагч буруу дараагүй, компьютер нь
+    # өөр хэл дээр байна гэсэн үг. Үүнийг алдаа гэж тооцвол шударга бус болно.
+    if not letter.isalpha():
+        return False  # цэг таслалыг хоёр layout дээр адилхан гэж үзнэ
+    cyrillic = is_cyrillic(letter)
+    if language == "mn":
+        return not cyrillic  # Монгол хичээлд Латин үсэг
+    return cyrillic  # Англи хичээлд Кирилл үсэг
 
 
 def median(values):  # дундаж биш медиан (санамсаргүй том зогсолт нөлөөлөхгүй)
@@ -1588,6 +1670,8 @@ class TypingGame:  # үндсэн game class
         self.tip_index = 0  # зөвлөгөөний дараалал
         self.space_flash = 0.0  # reflex зай дарахад space bar анивчих timer
         self.space_notes = 0  # зайн тайлбарыг хэдэн удаа харуулсан
+        self.layout_warning = False  # гарын хэл буруу байгаа эсэх
+        self.wrong_layout_streak = 0  # дараалсан буруу хэлний товч
         self.last_key_time = None  # сүүлийн цохилтын хугацаа
         self.last_hand = None  # сүүлийн цохилтыг аль гараар дарсан
         self.hand_intervals = {"alt": [], "same": []}  # гар солих / нэг гарын хугацаанууд
@@ -1596,7 +1680,7 @@ class TypingGame:  # үндсэн game class
         self.break_due = False  # амралт санал болгох эсэх
         self.boost_lesson = None  # сул товчны дасгал (шаардлагатай үед үүсгэнэ)
 
-        self.state = "menu"  # current state
+        self.state = "profile"  # эхлээд хэн тоглохоо сонгоно
         self.menu_index = 0  # language index
         self.difficulty = "normal"  # default difficulty
         self.language = "en"  # эхний хэлний сонголтыг English гэж тавьсан
@@ -1605,7 +1689,9 @@ class TypingGame:  # үндсэн game class
         self.score = ScoreKeeper()  # score object
         self.won = False  # ялсан эсэх
 
-        self.progress = load_progress()  # хадгалсан training progress
+        self.profiles, self.profile_index = load_profiles()  # сурагч бүрийн явц
+        self.progress = self.profiles[self.profile_index]["data"]  # идэвхтэй сурагчийн явц
+        self.rename_buffer = ""  # нэр солиход бичиж буй текст
         self.training_lesson_index = 0  # current lesson index
         self.training_passed = False  # lesson босго давсан эсэх
         self.training_result_stars = 0  # lesson-ийн star
@@ -1646,6 +1732,60 @@ class TypingGame:  # үндсэн game class
 
     def ui(self, name):  # current хэлний UI text авна
         return ui_text(self.language, name)
+
+    # *==================== СУРАГЧИЙН ПРОФАЙЛ ====================*
+
+    def persist_progress(self):  # бүх сурагчийн явцыг файлд бичнэ
+        save_profiles(self.profiles, self.profile_index)
+
+    def profile_label(self, index):  # сурагчийн харагдах нэр
+        name = self.profiles[index]["name"].strip()
+        return name if name else f"{self.ui('student')} {index + 1}"
+
+    def profile_stars(self, index):  # тухайн сурагчийн цуглуулсан нийт од
+        data = self.profiles[index]["data"]
+        total = 0
+        for language, lessons in TRAINING_LESSONS.items():
+            best = data.get(language, {}).get("best", {})
+            for lesson in lessons:
+                try:
+                    total += int(best.get(lesson["id"], {}).get("stars", 0))
+                except (TypeError, ValueError, AttributeError):
+                    continue
+        return total
+
+    def select_profile(self, index):  # сурагч сонгоно
+        if not 0 <= index < PROFILE_COUNT:
+            return False
+        self.profile_index = index  # идэвхтэй сурагч
+        self.progress = self.profiles[index]["data"]  # түүний явц
+        self.boost_lesson = None  # сул товчны дасгалыг дахин үүсгэнэ
+        self.score.highscore = load_highscore()  # high score нийтийнх хэвээр
+        self.sync_training_lesson()  # нээгдсэн хичээлийг тааруулна
+        self.persist_progress()  # сүүлд тоглосон сурагчийг тэмдэглэнэ
+        self.state = "menu"
+        return True
+
+    def start_rename(self):  # нэр солих горимд орно
+        self.rename_buffer = self.profiles[self.profile_index]["name"]
+        self.state = "rename"
+
+    def apply_rename(self):  # бичсэн нэрийг хадгална
+        self.profiles[self.profile_index]["name"] = self.rename_buffer.strip()[:NAME_MAX_LENGTH]
+        self.persist_progress()
+        self.state = "menu"
+
+    def handle_rename_key(self, event):  # нэр бичих үеийн товч
+        if event.key == pygame.K_RETURN:
+            self.apply_rename()  # хадгална
+        elif event.key == pygame.K_ESCAPE:
+            self.state = "menu"  # болино
+        elif event.key == pygame.K_BACKSPACE:
+            self.rename_buffer = self.rename_buffer[:-1]  # нэг үсэг устгана
+        else:
+            letter = getattr(event, "unicode", "")
+            if letter and letter.isprintable() and len(self.rename_buffer) < NAME_MAX_LENGTH:
+                self.rename_buffer += letter  # үсэг нэмнэ
 
     def select_language(self, language):  # menu-ийн хэл сонгоно
         self.language = language  # current хэл
@@ -1698,6 +1838,8 @@ class TypingGame:  # үндсэн game class
         self.shot_end = (WIDTH // 2, TOP_BAR)  # laser reset
         self.space_flash = 0.0  # space effect reset
         self.space_notes = 0  # шинэ дасгал дээр зайн тайлбарыг дахин харуулна
+        self.layout_warning = False  # layout анхааруулга reset
+        self.wrong_layout_streak = 0  # дараалал reset
         self.last_key_time = None  # цохилтын хугацааны хэмжилт reset
         self.last_hand = None  # гарын дараалал reset
         self.hand_intervals = {"alt": [], "same": []}  # хугацааны sample reset
@@ -2044,7 +2186,7 @@ class TypingGame:  # үндсэн game class
             # Сул товчны дасгал нь давтлага учраас шинэ хичээл нээхгүй.
             next_number = min(self.training_lesson_index + 2, len(TRAINING_LESSONS[self.language]))
             language_progress["unlocked"] = max(language_progress["unlocked"], next_number)
-        save_progress(self.progress)  # progress JSON шинэчилнэ
+        self.persist_progress()  # progress JSON шинэчилнэ
         self.sound.play("star" if self.training_passed else "miss")  # үр дүнгийн дуу
         self.finish_game(self.training_passed)  # training result screen
 
@@ -2058,7 +2200,7 @@ class TypingGame:  # үндсэн game class
             entry = stats.setdefault(key, {"hits": 0, "misses": 0})
             entry["misses"] = entry.get("misses", 0) + count
         self.boost_lesson = None  # шинэ статистикаар дахин үүсгэнэ
-        save_progress(self.progress)  # JSON шинэчилнэ
+        self.persist_progress()  # JSON шинэчилнэ
 
     def finish_game(self, won=False):  # тоглоом дуусгана
         # Тоглоом дуусах үед result screen рүү шилжиж high score хадгална.
@@ -2158,6 +2300,25 @@ class TypingGame:  # үндсэн game class
             (pygame.Rect(WIDTH // 2 - 115, 584, 230, 32), "tutorial", self.ui("tutorial_button")),
         ]  # menu tutorial button
 
+    def profile_button_rects(self):  # сурагч сонгох tile-ууд
+        width, height, gap, per_row = 190, 66, 16, 4  # 4 багана, 3 мөр
+        row_width = per_row * width + (per_row - 1) * gap  # мөрийн өргөн
+        left = WIDTH // 2 - row_width // 2  # голлуулна
+        return [
+            (
+                pygame.Rect(left + (index % per_row) * (width + gap),
+                            240 + (index // per_row) * (height + gap), width, height),
+                index,
+            )
+            for index in range(PROFILE_COUNT)
+        ]
+
+    def profile_bar_rects(self):  # цэсний дээд талын сурагчийн товчнууд
+        return [
+            (pygame.Rect(WIDTH - 316, 12, 150, 26), "profile_switch", self.ui("change_student")),
+            (pygame.Rect(WIDTH - 158, 12, 140, 26), "profile_rename", self.ui("rename")),
+        ]
+
     def back_button_rects(self):  # back button rect
         return [
             (pygame.Rect(WIDTH // 2 - 85, 654, 170, 40), "menu", self.ui("back")),
@@ -2168,6 +2329,10 @@ class TypingGame:  # үндсэн game class
         if event.type == pygame.MOUSEMOTION:
             return  # hover нь сонголт солихгүй
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for rect, action, _ in self.profile_bar_rects():
+                if rect.collidepoint(event.pos):
+                    self.run_action(action)  # сурагч солих / нэр солих
+                    return
             for rect, action, _ in self.start_button_rects():
                 if rect.collidepoint(event.pos):
                     self.start_game()  # сонгосон тохиргоогоор эхэлнэ
@@ -2295,6 +2460,15 @@ class TypingGame:  # үндсэн game class
             self.two_hand_nudged = True
             self.show_coach(self.ui("coach_two_hands"), ORANGE, 2.6)
 
+    def note_wrong_layout(self):  # буруу хэлний товч дарагдлаа
+        self.wrong_layout_streak += 1  # дараалсан тоо
+        if self.wrong_layout_streak >= LAYOUT_WARNING_STREAK:
+            self.layout_warning = True  # том анхааруулга гаргана
+
+    def clear_layout_warning(self):  # зөв хэлээр бичихэд анхааруулга алга болно
+        self.wrong_layout_streak = 0
+        self.layout_warning = False
+
     def space_is_reflex(self):  # дарсан зай нь "үг бүрийн дараах" reflex эсэх
         # Бичиж дассан хүн үг тутмын дараа зайг автоматаар дардаг. Хэрэв тухайн target-ийн
         # эхний үсэг нь хараахан бичигдээгүй бол энэ зай нь өмнөх үгийн үлдэц гэж үзнэ.
@@ -2325,6 +2499,11 @@ class TypingGame:  # үндсэн game class
         if letter == " " and self.space_is_reflex():
             self.accept_reflex_space()  # үг бүрийн дараах зай нь зөв дадал - алдаа гэж тооцохгүй
             return
+        if wrong_keyboard_layout(letter, self.language):
+            self.note_wrong_layout()  # компьютерийн гарын хэл буруу - сурагчийн буруу биш
+            return
+        if letter.isalpha():
+            self.clear_layout_warning()  # зөв хэлээр бичиж эхэллээ
         if self.uses_exact_text():
             if not (letter.isalpha() or letter in allowed_marks):
                 return
@@ -2456,6 +2635,10 @@ class TypingGame:  # үндсэн game class
             self.state = "menu"  # тоглолтоос гарч үндсэн menu төлөв рүү буцна
         elif action == "tutorial":
             self.state = "tutorial"  # tutorial screen
+        elif action == "profile_switch":
+            self.state = "profile"  # сурагч солино
+        elif action == "profile_rename":
+            self.start_rename()  # нэр солино
         elif action == "quit":
             pygame.quit()
             sys.exit()
@@ -2477,6 +2660,12 @@ class TypingGame:  # үндсэн game class
                 sys.exit()
 
             # Mouse click-ийг тухайн state-д тохирох handler руу салгаж өгнө.
+            if self.state == "profile" and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                for rect, index in self.profile_button_rects():
+                    if rect.collidepoint(event.pos):
+                        self.select_profile(index)  # сурагчаа сонголоо
+                        break
+                continue
             if self.state == "menu" and event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN):
                 self.handle_menu_mouse(event)  # menu mouse
                 continue
@@ -2493,11 +2682,29 @@ class TypingGame:  # үндсэн game class
             if event.type != pygame.KEYDOWN:
                 continue
 
+            if self.state == "rename":
+                self.handle_rename_key(event)  # нэр бичиж байхад бусад товч ажиллахгүй
+                continue
+
             if self.handle_toggle_key(event):
                 continue  # F1/F2/F3 нь бүх дэлгэцэнд ижил ажиллана
 
             # Keyboard input-ийг current state-ээр нь тус тусад нь боловсруулна.
-            if self.state == "menu":
+            if self.state == "profile":
+                if event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                    self.select_profile(self.profile_index)  # тэмдэглэгдсэн сурагчаар үргэлжилнэ
+                elif event.key == pygame.K_LEFT:
+                    self.profile_index = (self.profile_index - 1) % PROFILE_COUNT
+                elif event.key == pygame.K_RIGHT:
+                    self.profile_index = (self.profile_index + 1) % PROFILE_COUNT
+                elif event.key == pygame.K_UP:
+                    self.profile_index = (self.profile_index - 4) % PROFILE_COUNT
+                elif event.key == pygame.K_DOWN:
+                    self.profile_index = (self.profile_index + 4) % PROFILE_COUNT
+                elif event.key == pygame.K_ESCAPE:
+                    pygame.quit()
+                    sys.exit()
+            elif self.state == "menu":
                 self.handle_menu_key(event)  # menu key
             elif self.state == "tutorial":
                 if event.key in (pygame.K_ESCAPE, pygame.K_t, pygame.K_m):
@@ -2879,6 +3086,68 @@ class TypingGame:  # үндсэн game class
         tip_image = self.cache.render(self.font_tiny, lesson.get("tip", ""), MUTED)  # зөвлөгөө
         self.screen.blit(tip_image, tip_image.get_rect(center=(card.centerx, card.y + 57)))
 
+    def draw_profile_screen(self):  # "Хэн тоглох вэ?" дэлгэц
+        # Нэг компьютерийг олон сурагч ашигладаг тул эхлээд хэн болохоо сонгоно.
+        self.draw_background()  # background
+        mouse = pygame.mouse.get_pos()  # mouse байрлал
+        title = self.cache.render(self.font_big, self.ui("who_are_you"), CYAN)
+        self.screen.blit(title, title.get_rect(center=(WIDTH // 2, 120)))
+        hint = self.cache.render(self.font_small, self.ui("profile_hint"), MUTED)
+        self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, 176)))
+
+        for rect, index in self.profile_button_rects():
+            hovered = rect.collidepoint(mouse)  # mouse дээр байгаа эсэх
+            current = index == self.profile_index  # сүүлд тоглосон сурагч
+            fill = (18, 62, 78) if current else (14, 24, 38)
+            border = GREEN if current else (CYAN if hovered else MUTED)
+            pygame.draw.rect(self.screen, fill, rect, border_radius=9)  # tile fill
+            pygame.draw.rect(self.screen, border, rect, 2 if current or hovered else 1, border_radius=9)
+            name = self.fit_text(self.font_small, self.profile_label(index), rect.width - 20)
+            label = self.cache.render(self.font_small, name, WHITE)
+            self.screen.blit(label, label.get_rect(center=(rect.centerx, rect.y + 24)))
+            stars = self.profile_stars(index)  # цуглуулсан од
+            if stars:
+                self.draw_star_shape(rect.centerx - 16, rect.bottom - 20, 7, YELLOW)
+                count = self.cache.render(self.font_tiny, f"x {stars}", YELLOW)
+                self.screen.blit(count, count.get_rect(midleft=(rect.centerx - 4, rect.bottom - 20)))
+            else:
+                empty = self.cache.render(self.font_tiny, "- - -", darken(MUTED, 0.8))
+                self.screen.blit(empty, empty.get_rect(center=(rect.centerx, rect.bottom - 20)))
+
+        toggles = self.cache.render(self.font_tiny, self.ui("toggle_hint"), darken(MUTED, 0.9))
+        self.screen.blit(toggles, toggles.get_rect(center=(WIDTH // 2, HEIGHT - 40)))
+
+    def draw_rename_screen(self):  # нэр бичих дэлгэц
+        self.draw_menu()  # ард нь цэс харагдана
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 190))  # анхаарлыг төвлөрүүлнэ
+        self.screen.blit(overlay, (0, 0))
+
+        title = self.cache.render(self.font_mid, self.ui("rename_title"), WHITE)
+        self.screen.blit(title, title.get_rect(center=(WIDTH // 2, 280)))
+        box = pygame.Rect(WIDTH // 2 - 220, 320, 440, 60)  # бичих талбар
+        pygame.draw.rect(self.screen, (14, 24, 38), box, border_radius=8)
+        pygame.draw.rect(self.screen, CYAN, box, 2, border_radius=8)
+        # Бичиж буй текстийн ард анивчих зураас (cursor) харуулна.
+        blink = (pygame.time.get_ticks() // 500) % 2 == 0
+        shown = self.rename_buffer + ("|" if blink else "")
+        text = self.cache.render(self.font_mid, self.fit_text(self.font_mid, shown, box.width - 24), WHITE)
+        self.screen.blit(text, text.get_rect(center=box.center))
+        hint = self.cache.render(self.font_small, self.ui("rename_hint"), MUTED)
+        self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, 404)))
+
+    def draw_profile_bar(self):  # цэсэн дээрх сурагчийн нэр ба товчнууд
+        name = f"{self.ui('student')}: {self.profile_label(self.profile_index)}"
+        label = self.cache.render(self.font_small, self.fit_text(self.font_small, name, 300), CYAN)
+        self.screen.blit(label, (16, 14))
+        for rect, _, text in self.profile_bar_rects():
+            hovered = rect.collidepoint(pygame.mouse.get_pos())  # hover
+            pygame.draw.rect(self.screen, (18, 62, 78) if hovered else (14, 20, 38), rect, border_radius=6)
+            pygame.draw.rect(self.screen, CYAN if hovered else MUTED, rect, 1, border_radius=6)
+            image = self.cache.render(self.font_tiny, self.fit_text(self.font_tiny, text, rect.width - 12),
+                                      WHITE if hovered else MUTED)
+            self.screen.blit(image, image.get_rect(center=rect.center))
+
     def draw_menu(self):  # menu зурна
         # Эхлэх дэлгэц: хэл, дасгал, хичээлийн зураглал болон difficulty сонголт.
         self.draw_background()  # background
@@ -2965,6 +3234,8 @@ class TypingGame:  # үндсэн game class
         )  # тохиргооны товчны сануулга
         toggle_image = self.cache.render(self.font_tiny, toggles, darken(MUTED, 0.9))
         self.screen.blit(toggle_image, toggle_image.get_rect(center=(WIDTH // 2, 684)))
+
+        self.draw_profile_bar()  # аль сурагч тоглож байгааг үргэлж харуулна
 
     def draw_tutorial(self):  # tutorial зурна
         # Tutorial screen нь keyboard area-г өнгөөр ялгаж, хурууны байрлалыг заана.
@@ -3258,6 +3529,8 @@ class TypingGame:  # үндсэн game class
         self.draw_hud()  # HUD үгний дээрээс харагдана
         self.draw_status_panel()  # status panel
         self.draw_coach_message()  # typing feedback
+        if self.layout_warning:
+            self.draw_layout_warning()  # гарын хэл буруу байгааг том харуулна
 
         if self.level_message > 0:
             if self.is_training_mode():
@@ -3272,6 +3545,22 @@ class TypingGame:  # үндсэн game class
             flash = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)  # flash surface
             flash.fill((*self.flash_color, alpha))  # flash color
             self.screen.blit(flash, (0, 0))  # flash зурна
+
+    def draw_layout_warning(self):  # гарын хэл буруу байгаа анхааруулга
+        # Сурагч "би буруу дарлаа" гэж бодохоос сэргийлж, шалтгааныг тодорхой хэлнэ.
+        box = pygame.Rect(WIDTH // 2 - 330, 150, 660, 150)
+        pygame.draw.rect(self.screen, (36, 16, 20), box, border_radius=10)  # анхааруулгын дэвсгэр
+        pygame.draw.rect(self.screen, ORANGE, box, 3, border_radius=10)  # хүрээ
+
+        title = self.cache.render(self.font_mid, self.ui("layout_title"), ORANGE)
+        self.screen.blit(title, title.get_rect(center=(box.centerx, box.y + 30)))
+        wanted = self.ui(f"language_{self.language}")  # шаардлагатай хэл
+        switch = self.cache.render(self.font_small, self.ui("layout_switch").format(language=wanted), WHITE)
+        self.screen.blit(switch, switch.get_rect(center=(box.centerx, box.y + 66)))
+        shortcut = self.cache.render(self.font_small, self.ui("layout_shortcut"), CYAN)
+        self.screen.blit(shortcut, shortcut.get_rect(center=(box.centerx, box.y + 98)))
+        safe = self.cache.render(self.font_tiny, self.ui("layout_safe"), GREEN)
+        self.screen.blit(safe, safe.get_rect(center=(box.centerx, box.y + 128)))
 
     def draw_countdown(self):  # тоглолтын өмнөх 3-2-1 дэлгэц
         # Доод keyboard болон гарын зургийг бүдгэрүүлэхгүй - сурагч хуруугаа байрлуулж байна.
@@ -3431,7 +3720,11 @@ class TypingGame:  # үндсэн game class
 
     def draw(self):  # state-ээр зурна
         # Current state ямар байна, түүнд тохирох дэлгэцийг зурна.
-        if self.state == "menu":
+        if self.state == "profile":
+            self.draw_profile_screen()  # сурагч сонгох дэлгэц
+        elif self.state == "rename":
+            self.draw_rename_screen()  # нэр бичих дэлгэц
+        elif self.state == "menu":
             self.draw_menu()  # menu screen
         elif self.state == "tutorial":
             self.draw_tutorial()  # tutorial screen
