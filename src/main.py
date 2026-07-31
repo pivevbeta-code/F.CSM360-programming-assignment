@@ -11,8 +11,9 @@
 import array  # дууны sample buffer үүсгэнэ
 import json  # JSON файлд ашиглана
 import math  # өнцөг, arc тооцно
+import os  # хадгалах folder хайхад
 import random  # санамсаргүй сонголт
-import sys  # program exit хийхэд
+import sys  # program exit болон OS шалгахад
 from pathlib import Path  # file path-д ашиглана
 
 import pygame  # game window library
@@ -46,7 +47,7 @@ NAME_MAX_LENGTH = 14  # нэрний хамгийн их урт
 LAYOUT_WARNING_STREAK = 3  # хэдэн буруу хэлний товчийн дараа анхааруулах
 
 BOOST_LESSON_ID = "boost"  # сул товчны дасгалын id
-BOOST_GOAL = 10  # сул товчны дасгалын target тоо
+BOOST_GOAL = 16  # сул товчны дасгалын target тоо
 BREAK_SECONDS = 600  # 10 минут дасгалласны дараа амралт санал болгоно
 
 # Хоёр гараар бичиж байгаа эсэхийг цохилтын хугацаагаар шалгах хязгаарууд.
@@ -226,9 +227,41 @@ def key_position(letter, language="en"):  # үсэг keyboard-ын хаана б
 
 BASE_DIR = Path(__file__).resolve().parent  # src path
 PROJECT_DIR = BASE_DIR.parent  # project root
-SAVE_FILE = PROJECT_DIR / "highscore.json"  # high score файл
-PROGRESS_FILE = PROJECT_DIR / "progress.json"  # training progress файл
 MN_WORDS_FILE = BASE_DIR / "words_mn.txt"  # Монгол үгс
+
+
+def resolve_save_dir():  # бичих боломжтой folder хайна
+    # Тоглоом Program Files эсвэл зөвхөн уншигдах USB дээр байвал project folder-д
+    # бичиж чадахгүй. Тэр үед хэрэглэгчийн folder руу хадгалж, явц алдагдахаас сэргийлнэ.
+    probe = PROJECT_DIR / ".ntd_write_test"
+    try:
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return PROJECT_DIR
+    except OSError:
+        pass
+    base = os.environ.get("APPDATA") or os.environ.get("XDG_DATA_HOME") or str(Path.home())
+    fallback = Path(base) / "NeonTypeDefender"
+    try:
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
+    except OSError:
+        return PROJECT_DIR  # хадгалж чадахгүй ч тоглоом ажиллана
+
+
+SAVE_DIR = resolve_save_dir()  # хадгалах folder
+SAVE_FILE = SAVE_DIR / "highscore.json"  # high score файл
+PROGRESS_FILE = SAVE_DIR / "progress.json"  # сурагчдын progress файл
+
+
+def layout_shortcut_text():  # тухайн OS дээрх хэл солих товч
+    # Windows 10/11 дээр Win+Space, macOS дээр Ctrl+Space (Ctrl+Space нь Windows дээр
+    # хэлний бус Хятад IME-ийн товч тул OS-ээ шалгаж зөв заавар харуулна.)
+    if sys.platform.startswith("win"):
+        return "Win + Space"
+    if sys.platform == "darwin":
+        return "Ctrl + Space"
+    return "Super + Space"
 
 DIFFICULTY_SETTINGS = {  # difficulty тохиргоо
     "easy": {  # амархан mode
@@ -425,7 +458,11 @@ UI_TEXT = {  # тоглогчид харагдах бүх text
         "rename_hint": "ENTER: save    ESC: cancel",
         "layout_title": "WRONG KEYBOARD LANGUAGE",
         "layout_switch": "Switch the keyboard to {language}",
-        "layout_shortcut": "Ctrl + Space  (Windows)     Cmd + Space  (Mac)",
+        "layout_shortcut": "Press {shortcut} to switch the keyboard",
+        "practiced": "Practiced",
+        "times": "times",
+        "times_one": "time",
+        "repeat_advice": "Repeat this lesson {count} times so it really sticks",
         "layout_safe": "Do not worry - these presses are not counted as mistakes",
         "great_job": "GREAT JOB!",
         "almost_there": "ALMOST THERE",
@@ -596,7 +633,11 @@ UI_TEXT = {  # тоглогчид харагдах бүх text
         "rename_hint": "ENTER: хадгалах    ESC: болих",
         "layout_title": "ГАРЫН ХЭЛ БУРУУ БАЙНА",
         "layout_switch": "Гарын хэлээ {language} болго",
-        "layout_shortcut": "Ctrl + Space  (Windows)     Cmd + Space  (Mac)",
+        "layout_shortcut": "{shortcut} дарж гарын хэлээ солино",
+        "practiced": "Дасгалласан",
+        "times": "удаа",
+        "times_one": "удаа",
+        "repeat_advice": "{count} дахин давтвал сайн тогтоно",
         "layout_safe": "Санаа зоволтгүй - эдгээр даралтыг алдаа гэж тооцохгүй",
         "great_job": "БАЯР ХҮРГЭЕ!",
         "almost_there": "БАГА ЗЭРЭГ ДУТЛАА",
@@ -907,6 +948,31 @@ TRAINING_LESSONS = {  # хэл тус бүрийн шаталсан lesson
     ],
 }
 
+# *==================== ДАВТАЛТЫН ХЭМЖЭЭ ====================*
+# Хуруунд тогтоход олон зуун давталт хэрэгтэй. Эхний хувилбарт нэг хичээл ~30
+# даралт байсан нь ердөө 1 минут болж, мотор дадал тогтох хугацаа хүрэлцэхгүй байв.
+# Тиймээс target-ийн тоог нэг хичээл 3-4 минут болтол нэмэв. Хичээлийн үгс дуусвал
+# WordBank дахин холиод давтдаг тул шинэ үг нэмэх шаардлагагүй.
+DRILL_GOAL_FIRST = 28  # 1-4 хичээл: 2-4 үсэгтэй хуурай дасгал
+DRILL_GOAL_LATER = 24  # 5-11 хичээл: үгтэй дасгал (2 үсэгтэй дасгал ч 60+ даралт болно)
+SENTENCE_GOAL = 6  # 12 хичээл: өгүүлбэр
+RECOMMENDED_RUNS = 3  # нэг хичээлийг хэд дахин давтахыг зөвлөх
+
+
+def apply_practice_volume():  # хичээл бүрийн target тоог давталтад хүрэлцэхээр тохируулна
+    for lessons in TRAINING_LESSONS.values():
+        for number, lesson in enumerate(lessons, start=1):
+            if lesson["sentence"]:
+                lesson["goal"] = SENTENCE_GOAL
+            elif number <= 4:
+                lesson["goal"] = DRILL_GOAL_FIRST
+            else:
+                lesson["goal"] = DRILL_GOAL_LATER
+
+
+apply_practice_volume()  # import хийхэд нэг л удаа ажиллана
+
+
 PRAISE_MESSAGES = {  # үг дуусгахад гарах дэмжих мессеж
     "en": ["Nice!", "Great!", "Well done!", "Perfect!", "You got it!", "Super!", "Keep going!"],
     "mn": ["Сайн!", "Гоё!", "Бүтлээ!", "Мундаг!", "Зөв!", "Супер!", "Үргэлжлүүл!"],
@@ -954,6 +1020,13 @@ def default_progress():  # training progress-ийн анхны утга
         language: {"unlocked": 1, "best": {}, "keys": {}}
         for language in TRAINING_LESSONS
     }
+
+
+def safe_int(value, default=0):  # хадгалсан утгыг эвдэрсэн ч аварна
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
 
 
 def clean_key_stats(raw):  # хадгалсан товч тутмын статистикийг шүүнэ
@@ -1064,19 +1137,56 @@ def load_mongolian_words():  # Монгол үг уншина
     return words or MONGOLIAN_FALLBACK[:]  # хоосон бол fallback
 
 
-def find_font_path():  # тохирох font хайна
-    candidates = [  # боломжит font-ууд
-        "arial",
-        "arialunicode",
-        "notosans",
-        "dejavusans",
-        "menlo",
-    ]
-    for name in candidates:  # font нэрсийг дарааллаар шалгана
+CYRILLIC_SAMPLE = "ӨҮЖ"  # Кирилл дэмждэг эсэхийг шалгах үсгүүд
+
+FONT_CANDIDATES = [  # боломжит font-ууд (Windows, macOS, Linux бүгдийг хамруулав)
+    "arial",  # Windows + macOS
+    "segoeui",  # Windows 10/11 default
+    "tahoma",  # Windows, Кирилл бүрэн
+    "verdana",  # Windows
+    "calibri",  # Windows
+    "arialunicode",  # macOS
+    "helvetica",  # macOS
+    "notosans",  # Linux
+    "dejavusans",  # Linux, Кирилл бүрэн
+    "liberationsans",  # Linux
+    "freesans",  # Linux
+    "menlo",  # macOS mono
+    "couriernew",  # хаа сайгүй байдаг нөөц
+]
+
+
+def font_has_cyrillic(font):  # font Кирилл үсгийг зурж чадах эсэх
+    # Байхгүй үсгийг font-ууд ижил "дөрвөлжин" болгож зурдаг. Тиймээс Кирилл үсгийг
+    # тодорхой байхгүй үсэгтэй (U+FFFF) харьцуулж, ижил бол font дэмжихгүй гэж үзнэ.
+    try:
+        sample = font.render(CYRILLIC_SAMPLE[0], True, WHITE)
+        missing = font.render("￿", True, WHITE)
+    except (pygame.error, ValueError):
+        return False
+    if sample.get_size() != missing.get_size():
+        return True  # хэмжээ өөр бол жинхэнэ үсэг зурагдсан
+    try:
+        return pygame.image.tostring(sample, "RGB") != pygame.image.tostring(missing, "RGB")
+    except (pygame.error, ValueError):
+        return True  # шалгаж чадахгүй бол font-ыг зөвшөөрнө
+
+
+def find_font_path():  # Кирилл дэмждэг font хайна
+    # Монгол хичээл ажиллахын тулд font нь заавал Кирилл дэмжсэн байх шаардлагатай.
+    fallbacks = []  # олдсон ч Кирилл дэмжихгүй font-ууд
+    for name in FONT_CANDIDATES:  # font нэрсийг дарааллаар шалгана
         path = pygame.font.match_font(name)  # системээс хайна
-        if path:
-            return path  # эхний олдсон font-ийн path-ийг ашиглана
-    return None
+        if not path:
+            continue
+        try:
+            probe = pygame.font.Font(path, 20)  # шалгах font
+        except (OSError, pygame.error):
+            continue
+        if font_has_cyrillic(probe):
+            return path  # Кирилл дэмждэг font олдлоо
+        fallbacks.append(path)  # Латин л дэмждэг font-ыг нөөцөд авна
+    return fallbacks[0] if fallbacks else None
 
 
 def clamp(value, low, high):  # утга хязгаарлана
@@ -1696,6 +1806,7 @@ class TypingGame:  # үндсэн game class
         self.training_passed = False  # lesson босго давсан эсэх
         self.training_result_stars = 0  # lesson-ийн star
         self.training_pass_needed = TRAINING_PASS_ACCURACY  # тэнцэхэд шаардлагатай хувь
+        self.completed_runs = 0  # тухайн хичээлийг хэдэн удаа дасгалласан
         self.training_retry_queue = []  # алдсан target-ууд
         self.completed_training_index = 0  # result дээр харуулах lesson
         self.sync_training_lesson()  # unlocked lesson сонгоно
@@ -1921,6 +2032,9 @@ class TypingGame:  # үндсэн game class
                 if len(item) >= 3 and any(key in item for key in weak) and item not in items:
                     items.append(item)
 
+        if not items:
+            # Сул товч бүртгэгдээгүй бол үндсэн товчны дасгалаар нөөцөлнө.
+            items = [anchor_left * 2, anchor_right * 2, anchor_left + anchor_right]
         focus = " ".join(key.upper() for key in weak) if weak else "-"
         return {
             "id": BOOST_LESSON_ID,
@@ -1928,10 +2042,10 @@ class TypingGame:  # үндсэн game class
             "focus": focus,
             "new_keys": focus,
             "tip": self.ui("boost_tip") if weak else self.ui("boost_empty"),
-            "goal": min(BOOST_GOAL, max(len(items), 1)),
+            "goal": min(BOOST_GOAL, max(len(items) * 2, 4)),  # goal-ыг бэлэн болсон item-ээс тооцно
             "sentence": False,
             "fall": False,  # сул товч дээр дарамт байх шаардлагагүй
-            "items": items or [anchor_left * 2, anchor_right * 2, anchor_left + anchor_right],
+            "items": items,
         }
 
     def boost_index(self):  # lesson map дээрх сул товчны tile-ийн индекс
@@ -2177,11 +2291,15 @@ class TypingGame:  # үндсэн game class
 
         language_progress = self.progress[self.language]  # хэлний progress
         old_best = language_progress["best"].get(lesson["id"], {})  # өмнөх record
+        if not isinstance(old_best, dict):
+            old_best = {}
         language_progress["best"][lesson["id"]] = {
-            "accuracy": max(int(old_best.get("accuracy", 0)), accuracy),
-            "wpm": max(int(old_best.get("wpm", 0)), self.score.wpm()),
-            "stars": max(int(old_best.get("stars", 0)), self.training_result_stars),
+            "accuracy": max(safe_int(old_best.get("accuracy")), accuracy),
+            "wpm": max(safe_int(old_best.get("wpm")), self.score.wpm()),
+            "stars": max(safe_int(old_best.get("stars")), self.training_result_stars),
+            "runs": safe_int(old_best.get("runs")) + 1,  # хэдэн удаа дасгалласан
         }  # best утгуудыг хадгална
+        self.completed_runs = language_progress["best"][lesson["id"]]["runs"]  # result дээр харуулна
         if self.training_passed and not self.is_boost_lesson():
             # Сул товчны дасгал нь давтлага учраас шинэ хичээл нээхгүй.
             next_number = min(self.training_lesson_index + 2, len(TRAINING_LESSONS[self.language]))
@@ -3557,7 +3675,8 @@ class TypingGame:  # үндсэн game class
         wanted = self.ui(f"language_{self.language}")  # шаардлагатай хэл
         switch = self.cache.render(self.font_small, self.ui("layout_switch").format(language=wanted), WHITE)
         self.screen.blit(switch, switch.get_rect(center=(box.centerx, box.y + 66)))
-        shortcut = self.cache.render(self.font_small, self.ui("layout_shortcut"), CYAN)
+        shortcut_text = self.ui("layout_shortcut").format(shortcut=layout_shortcut_text())
+        shortcut = self.cache.render(self.font_small, shortcut_text, CYAN)
         self.screen.blit(shortcut, shortcut.get_rect(center=(box.centerx, box.y + 98)))
         safe = self.cache.render(self.font_tiny, self.ui("layout_safe"), GREEN)
         self.screen.blit(safe, safe.get_rect(center=(box.centerx, box.y + 128)))
@@ -3700,23 +3819,35 @@ class TypingGame:  # үндсэн game class
         else:
             hint_text = self.ui("result_hint_retry") if self.is_training_mode() else self.ui("result_hint_restart")
         hint = self.cache.render(self.font_tiny, hint_text, MUTED)  # shortcut hint
-        self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, 556)))  # hint байрлуулна
+        self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, 550)))  # hint байрлуулна
+
+        if self.is_training_mode() and self.completed_runs:
+            # Хичээлийг хэд дахин дасгалласныг харуулж, давтахыг зөвлөнө.
+            unit = self.ui("times_one") if self.completed_runs == 1 else self.ui("times")
+            runs_text = f"{self.ui('practiced')}: {self.completed_runs} {unit}"
+            runs_color = GREEN if self.completed_runs >= RECOMMENDED_RUNS else MUTED
+            runs_image = self.cache.render(self.font_tiny, runs_text, runs_color)
+            self.screen.blit(runs_image, runs_image.get_rect(center=(WIDTH // 2, 570)))
+            if self.completed_runs < RECOMMENDED_RUNS:
+                advice = self.ui("repeat_advice").format(count=RECOMMENDED_RUNS)
+                advice_image = self.cache.render(self.font_tiny, advice, YELLOW)
+                self.screen.blit(advice_image, advice_image.get_rect(center=(WIDTH // 2, 588)))
 
         if self.break_due:
             # Мотор дадал нь урт нэг суултаас олон богино давтлагаар илүү сайн тогтдог.
             break_image = self.cache.render(self.font_small, self.ui("break_time"), CYAN)
-            self.screen.blit(break_image, break_image.get_rect(center=(WIDTH // 2, 590)))
+            self.screen.blit(break_image, break_image.get_rect(center=(WIDTH // 2, 612)))
         else:
             tip_text = POSTURE_TIPS[self.language][self.tip_index % len(POSTURE_TIPS[self.language])]  # суух зөвлөгөө
             tip_image = self.cache.render(self.font_tiny, f"{self.ui('tip')}: {tip_text}", GREEN)
-            self.screen.blit(tip_image, tip_image.get_rect(center=(WIDTH // 2, 590)))
+            self.screen.blit(tip_image, tip_image.get_rect(center=(WIDTH // 2, 612)))
 
         if self.is_training_mode():
             # Хичээлийн зураглал шиг жижиг od мөрөөр нийт явцыг сануулна.
             total = self.total_stars()  # нийт од
             progress_text = f"{self.ui('total_stars')}: {total}/{len(TRAINING_LESSONS[self.language]) * 3}"
             progress_image = self.cache.render(self.font_tiny, progress_text, YELLOW)
-            self.screen.blit(progress_image, progress_image.get_rect(center=(WIDTH // 2, 616)))
+            self.screen.blit(progress_image, progress_image.get_rect(center=(WIDTH // 2, 636)))
 
     def draw(self):  # state-ээр зурна
         # Current state ямар байна, түүнд тохирох дэлгэцийг зурна.
@@ -3747,7 +3878,52 @@ class TypingGame:  # үндсэн game class
             self.draw()  # дэлгэц зурна
 
 
+def environment_report():  # компьютер тоглоомд бэлэн эсэхийг шалгана
+    # Ангид тараахаас өмнө "python src/main.py --check" гэж ажиллуулж шалгана.
+    lines = ["Neon Type Defender - environment check", "-" * 38]
+    lines.append(f"Python      : {sys.version.split()[0]}")
+    lines.append(f"pygame      : {pygame.version.ver}")
+    lines.append(f"platform    : {sys.platform}")
+    lines.append(f"switch key  : {layout_shortcut_text()}")
+
+    pygame.font.init()  # font шалгахад хэрэгтэй
+    path = find_font_path()  # ашиглах font
+    try:
+        font = pygame.font.Font(path, 20) if path else pygame.font.SysFont(None, 20)
+        cyrillic = font_has_cyrillic(font)
+    except (OSError, pygame.error):
+        cyrillic = False
+    lines.append(f"font        : {path or 'system default'}")
+    lines.append(f"Cyrillic    : {'OK' if cyrillic else 'MISSING - Монгол хичээл дөрвөлжин болно'}")
+
+    writable = SAVE_DIR == PROJECT_DIR  # project folder-д бичиж чадаж байна уу
+    lines.append(f"save folder : {SAVE_DIR}")
+    lines.append(f"              {'project folder' if writable else 'user folder (project folder is read-only)'}")
+
+    # Аль хэдийн ажиллаж байгаа mixer-ийг хаавал өмнө үүсгэсэн Sound объектууд
+    # хүчингүй болж тоглоом хатуу унана. Тиймээс ажиллаж байвал зөвхөн уншиж хардана.
+    if pygame.mixer.get_init():
+        audio = True
+    else:
+        try:
+            pygame.mixer.init(frequency=22050, size=-16, channels=1, buffer=512)
+            audio = bool(pygame.mixer.get_init())
+            pygame.mixer.quit()  # шалгахаас өмнөх төлөвт нь буцаана
+        except (pygame.error, OSError):
+            audio = False
+    lines.append(f"sound       : {'OK' if audio else 'not available (тоглоом дуугүй ажиллана)'}")
+
+    words = len(load_mongolian_words())  # Монгол үгийн сан
+    lines.append(f"mn words    : {words}")
+    lines.append("-" * 38)
+    lines.append("OK - тоглох боломжтой" if cyrillic else "Анхаар: Кирилл дэмждэг font суулгана уу")
+    return "\n".join(lines)
+
+
 def main():  # entry point
+    if "--check" in sys.argv:
+        print(environment_report())  # зөвхөн шалгаад гарна
+        return
     TypingGame().run()  # тоглоом ажиллуулна
 
 
