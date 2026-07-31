@@ -39,6 +39,24 @@ KB_ROW_PITCH = 30  # мөр хоорондын зай
 PAUSE_KEY = pygame.K_SPACE  # зөвхөн pause дэлгэц дээр үргэлжлүүлэхэд ашиглана
 # Анхаар: зай нь бичих товч тул тоглох үед pause хийхгүй. Тоглохдоо ESC-ээр зогсооно.
 SPACE_REFLEX_HINTS = 2  # зай дарсныг зүгээр гэж хэдэн удаа тайлбарлах
+
+BOOST_LESSON_ID = "boost"  # сул товчны дасгалын id
+BOOST_GOAL = 10  # сул товчны дасгалын target тоо
+BREAK_SECONDS = 600  # 10 минут дасгалласны дараа амралт санал болгоно
+
+# Хоёр гараар бичиж байгаа эсэхийг цохилтын хугацаагаар шалгах хязгаарууд.
+# Зөв бичдэг хүн гар сольж дарахдаа (жишээ нь F -> J) нэг гараар дарахаас
+# мэдэгдэхүйц хурдан байдаг. Нэг хуруугаар "хайж" дардаг хүнд энэ зөрүү гарахгүй.
+HAND_SAMPLE_MIN = 8  # дүгнэлт гаргахад хэрэгтэй хамгийн бага sample
+HAND_INTERVAL_MAX = 2000  # 2 секундээс их зогсолтыг тооцохгүй (бодож байсан)
+HAND_INTERVAL_MIN = 20  # хэт жижиг зөрүүг тооцохгүй
+HAND_SPEED_RATIO = 0.90  # гар солих нь ийнхүү хурдан байвал хоёр гар ажиллаж байна
+
+FINGER_NUMBERS = {  # хурууны дугаар (өнгө харахгүй сурагчид ч ойлгомжтой байлгах)
+    "Left pinky": "1", "Left ring": "2", "Left middle": "3", "Left index": "4",
+    "Right index": "4", "Right middle": "3", "Right ring": "2", "Right pinky": "1",
+    "Thumbs": "T",
+}
 RESTART_TEXT_KEYS = {"r", "р", "к", "ж"}  # restart товчнууд
 MENU_TEXT_KEYS = {"m", "м", "ь", "т"}  # menu товчнууд
 KEYBOARD_TOGGLE_KEY = pygame.K_F1  # on-screen keyboard нуух/харуулах
@@ -381,6 +399,18 @@ UI_TEXT = {  # тоглогчид харагдах бүх text
         "hands_off": "Hands hidden",
         "pause_game_hint2": "ESC: pause",
         "space_reflex_ok": "Space after a word is fine - keep going",
+        "boost_title": "Weak keys",
+        "boost_tip": "These are the keys you miss most. A few reps and they will stick.",
+        "boost_locked": "Finish lesson 1 to unlock weak-key practice",
+        "boost_empty": "No weak keys yet - practice a lesson first",
+        "practice_keys": "Keys to practice",
+        "both_hands": "Both hands",
+        "both_hands_yes": "Yes - well done!",
+        "both_hands_no": "Try using both hands",
+        "both_hands_unknown": "Not enough typing to tell",
+        "coach_two_hands": "Use both hands - one hand is resting",
+        "break_time": "You have practiced 10 minutes - take a short break!",
+        "finger_number_legend": "1 pinky   2 ring   3 middle   4 index   T thumb",
         "great_job": "GREAT JOB!",
         "almost_there": "ALMOST THERE",
         "practice_next": "Practice next",
@@ -529,6 +559,18 @@ UI_TEXT = {  # тоглогчид харагдах бүх text
         "hands_off": "Гар нуугдав",
         "pause_game_hint2": "ESC: түр зогсоох",
         "space_reflex_ok": "Үгийн дараа зай дарсан нь зүгээр - үргэлжлүүл",
+        "boost_title": "Сул товч",
+        "boost_tip": "Эдгээр нь хамгийн их алддаг товчнууд. Хэд дахин давтвал тогтоно.",
+        "boost_locked": "1-р хичээлийг дуусгавал сул товчны дасгал нээгдэнэ",
+        "boost_empty": "Сул товч бүртгэгдээгүй - эхлээд хичээл хийгээрэй",
+        "practice_keys": "Дасгаллах товч",
+        "both_hands": "Хоёр гар",
+        "both_hands_yes": "Тийм - сайн байна!",
+        "both_hands_no": "Хоёр гараа ашиглаж үзээрэй",
+        "both_hands_unknown": "Дүгнэхэд бичилт хүрэлцсэнгүй",
+        "coach_two_hands": "Хоёр гараа ашигла - нэг гар нь чөлөөтэй байна",
+        "break_time": "10 минут дасгаллаа - бага зэрэг амсхийгээрэй!",
+        "finger_number_legend": "1 чигчий   2 ядам   3 дунд   4 долоовор   T эрхий",
         "great_job": "БАЯР ХҮРГЭЕ!",
         "almost_there": "БАГА ЗЭРЭГ ДУТЛАА",
         "practice_next": "Дараа дасгаллах",
@@ -882,9 +924,27 @@ def save_highscore(score):  # high score хадгална
 
 def default_progress():  # training progress-ийн анхны утга
     return {
-        language: {"unlocked": 1, "best": {}}
+        language: {"unlocked": 1, "best": {}, "keys": {}}
         for language in TRAINING_LESSONS
     }
+
+
+def clean_key_stats(raw):  # хадгалсан товч тутмын статистикийг шүүнэ
+    # Файл гараар засагдсан ч тоглоом унахгүй байхаар бүх утгыг шалгана.
+    stats = {}
+    if not isinstance(raw, dict):
+        return stats
+    for key, value in raw.items():
+        if not isinstance(key, str) or len(key) != 1 or not isinstance(value, dict):
+            continue
+        try:
+            hits = max(0, int(value.get("hits", 0)))
+            misses = max(0, int(value.get("misses", 0)))
+        except (TypeError, ValueError):
+            continue
+        if hits or misses:
+            stats[key] = {"hits": hits, "misses": misses}
+    return stats
 
 
 def load_progress():  # training progress уншина
@@ -909,6 +969,7 @@ def load_progress():  # training progress уншина
         best = language_data.get("best", {})  # lesson record-ууд
         if isinstance(best, dict):
             progress[language]["best"] = best
+        progress[language]["keys"] = clean_key_stats(language_data.get("keys", {}))  # товч тутмын статистик
     return progress
 
 
@@ -953,6 +1014,16 @@ def find_font_path():  # тохирох font хайна
 
 def clamp(value, low, high):  # утга хязгаарлана
     return max(low, min(high, value))  # min/max барина
+
+
+def median(values):  # дундаж биш медиан (санамсаргүй том зогсолт нөлөөлөхгүй)
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return float(ordered[middle])
+    return (ordered[middle - 1] + ordered[middle]) / 2.0
 
 
 def darken(color, amount=0.35):  # өнгө бараан болгоно
@@ -1385,6 +1456,8 @@ class ScoreKeeper:  # score stats
         self.total_cleared = 0  # нийт устгасан
         self.active_seconds = 0.0  # зөвхөн тоглосон хугацаа
         self.finger_mistakes = {name: 0 for name in FINGER_KEYS}  # finger mistakes
+        self.key_hits = {}  # товч тутмын зөв даралт
+        self.key_misses = {}  # товч тутмын алдаа
 
     def update_time(self, dt):  # active game хугацаа нэмнэ
         self.active_seconds += dt  # pause хугацаа орохгүй
@@ -1409,6 +1482,18 @@ class ScoreKeeper:  # score stats
         self.typed += 1  # typed нэмнэ
         self.mistakes += 1  # mistake нэмнэ
         self.combo = 0  # combo reset
+
+    def add_key_result(self, letter, correct):  # тухайн товчийг зөв/буруу дарсныг бүртгэнэ
+        # Дараа нь хамгийн их алддаг товчнуудаар дасгал үүсгэхэд ашиглана.
+        if not letter:
+            return
+        key = letter.casefold()  # том/жижиг үсгийг нэг товч гэж тооцно
+        target = self.key_hits if correct else self.key_misses
+        target[key] = target.get(key, 0) + 1
+
+    def add_key_misses(self, text):  # бичиж чадаагүй үсгүүдийг алдаа гэж бүртгэнэ
+        for letter in text:
+            self.add_key_result(letter, False)
 
     def add_finger_mistake(self, letter, language="en"):  # finger алдаа
         finger = finger_for_letter(letter, language)  # physical area хайна
@@ -1494,6 +1579,7 @@ class TypingGame:  # үндсэн game class
         self.font_small = self.make_font(19)  # жижиг text
         self.font_key = self.make_font(16)  # keyboard key cap
         self.font_tiny = self.make_font(15)  # маш жижиг text
+        self.font_micro = self.make_font(11)  # хурууны дугаар
 
         self.sound = SoundKit()  # дууны effect
         self.show_keyboard = True  # доод on-screen keyboard
@@ -1502,6 +1588,13 @@ class TypingGame:  # үндсэн game class
         self.tip_index = 0  # зөвлөгөөний дараалал
         self.space_flash = 0.0  # reflex зай дарахад space bar анивчих timer
         self.space_notes = 0  # зайн тайлбарыг хэдэн удаа харуулсан
+        self.last_key_time = None  # сүүлийн цохилтын хугацаа
+        self.last_hand = None  # сүүлийн цохилтыг аль гараар дарсан
+        self.hand_intervals = {"alt": [], "same": []}  # гар солих / нэг гарын хугацаанууд
+        self.two_hand_nudged = False  # хоёр гарын зөвлөгөөг хэлсэн эсэх
+        self.session_seconds = 0.0  # амралт сануулахад тоолох хугацаа
+        self.break_due = False  # амралт санал болгох эсэх
+        self.boost_lesson = None  # сул товчны дасгал (шаардлагатай үед үүсгэнэ)
 
         self.state = "menu"  # current state
         self.menu_index = 0  # language index
@@ -1605,6 +1698,11 @@ class TypingGame:  # үндсэн game class
         self.shot_end = (WIDTH // 2, TOP_BAR)  # laser reset
         self.space_flash = 0.0  # space effect reset
         self.space_notes = 0  # шинэ дасгал дээр зайн тайлбарыг дахин харуулна
+        self.last_key_time = None  # цохилтын хугацааны хэмжилт reset
+        self.last_hand = None  # гарын дараалал reset
+        self.hand_intervals = {"alt": [], "same": []}  # хугацааны sample reset
+        self.two_hand_nudged = False  # зөвлөгөөг дахин хэлж болно
+        self.break_due = False  # амралтын сануулга reset
         self.level_message = 0.0  # countdown дууссаны дараа харуулна
         self.state = "countdown"  # target гарахаас өмнө бэлдэх хугацаа өгнө
 
@@ -1619,17 +1717,110 @@ class TypingGame:  # үндсэн game class
     def is_sentence_mode(self):  # sentence mode эсэх
         return self.practice_mode == "sentences"
 
+    # *==================== СУЛ ТОВЧНЫ ДАСГАЛ (АДАПТИВ) ====================*
+
+    def key_stats(self):  # хадгалсан болон одоогийн session-ийн статистикийг нэгтгэнэ
+        merged = {}
+        for key, value in self.progress[self.language].get("keys", {}).items():
+            merged[key] = {"hits": value.get("hits", 0), "misses": value.get("misses", 0)}
+        for key, count in self.score.key_hits.items():
+            merged.setdefault(key, {"hits": 0, "misses": 0})["hits"] += count
+        for key, count in self.score.key_misses.items():
+            merged.setdefault(key, {"hits": 0, "misses": 0})["misses"] += count
+        return merged
+
+    def weak_keys(self, limit=4, letters_only=True):  # хамгийн их алддаг товчнууд
+        # Алдааны хувийг Laplace тэгшитгэлээр тооцно: бага давтсан товч хэт өөдөс болохгүй.
+        scored = []
+        for key, value in self.key_stats().items():
+            if letters_only and not key.isalpha():
+                continue
+            misses = value["misses"]
+            attempts = value["hits"] + misses
+            if misses == 0 or attempts < 2:
+                continue  # алдаагүй эсвэл хэт бага туршилттай товчийг оруулахгүй
+            rate = (misses + 0.5) / (attempts + 1.0)
+            scored.append((rate, misses, key))
+        scored.sort(reverse=True)  # хамгийн сул нь эхэлнэ
+        return [key for _, _, key in scored[:limit]]
+
+    def taught_letters(self):  # нээгдсэн хичээлүүдэд гарсан үсгүүд
+        lessons = TRAINING_LESSONS[self.language]  # бүх хичээл
+        unlocked = clamp(self.progress[self.language]["unlocked"], 1, len(lessons))
+        letters = set()
+        for lesson in lessons[:unlocked]:
+            for item in lesson["items"]:
+                for letter in item:
+                    if letter.isalpha():
+                        letters.add(letter.casefold())
+        return letters
+
+    def build_boost_lesson(self):  # сул товчнуудаас дасгал үүсгэнэ
+        # Хичээл бүр бүх товчийг тэнцүү давтдаг. Энэ дасгал нь зөвхөн тухайн
+        # сурагчийн сул товчнууд дээр давталтыг төвлөрүүлнэ.
+        taught = self.taught_letters()  # сурсан үсгүүд
+        weak = [key for key in self.weak_keys(4) if key in taught]  # сурсан бөгөөд сул
+        anchor_left, anchor_right = (key.casefold() for key in HOME_KEYS[self.language])
+        items = []
+        for key in weak:
+            finger = finger_for_letter(key, self.language) or ""
+            anchor = anchor_right if finger.startswith("Right") else anchor_left  # ижил гарын бааз товч
+            for drill in (key * 2, key + anchor, anchor + key, key + anchor + key):
+                if drill not in items:
+                    items.append(drill)
+
+        # Сул товч агуулсан жинхэнэ үгс нь хуурай давталтаас илүү хэрэгтэй.
+        lessons = TRAINING_LESSONS[self.language]
+        unlocked = clamp(self.progress[self.language]["unlocked"], 1, len(lessons))
+        for lesson in lessons[:unlocked]:
+            if lesson["sentence"]:
+                continue
+            for item in lesson["items"]:
+                if len(item) >= 3 and any(key in item for key in weak) and item not in items:
+                    items.append(item)
+
+        focus = " ".join(key.upper() for key in weak) if weak else "-"
+        return {
+            "id": BOOST_LESSON_ID,
+            "title": self.ui("boost_title"),
+            "focus": focus,
+            "new_keys": focus,
+            "tip": self.ui("boost_tip") if weak else self.ui("boost_empty"),
+            "goal": min(BOOST_GOAL, max(len(items), 1)),
+            "sentence": False,
+            "fall": False,  # сул товч дээр дарамт байх шаардлагагүй
+            "items": items or [anchor_left * 2, anchor_right * 2, anchor_left + anchor_right],
+        }
+
+    def boost_index(self):  # lesson map дээрх сул товчны tile-ийн индекс
+        return len(TRAINING_LESSONS[self.language])
+
+    def boost_available(self):  # сул товчны дасгал нээгдсэн эсэх
+        return self.progress[self.language]["unlocked"] >= 2  # 1-р хичээлийг дуусгасан байх
+
+    def is_boost_lesson(self):  # одоо сул товчны дасгал сонгогдсон эсэх
+        return self.is_training_mode() and self.training_lesson_index == self.boost_index()
+
     def current_training_lesson(self):  # current lesson data
         lessons = TRAINING_LESSONS[self.language]  # хэлний lesson-үүд
+        if self.training_lesson_index == len(lessons):
+            if self.boost_lesson is None:
+                self.boost_lesson = self.build_boost_lesson()  # сул товчны дасгалыг үүсгэнэ
+            return self.boost_lesson
         index = max(0, min(self.training_lesson_index, len(lessons) - 1))
         return lessons[index]
 
     def sync_training_lesson(self):  # unlocked lesson-ийг current болгоно
         unlocked = self.progress[self.language]["unlocked"]  # 1-based дугаар
         self.training_lesson_index = max(0, min(unlocked - 1, len(TRAINING_LESSONS[self.language]) - 1))
+        self.boost_lesson = None  # хэл солигдвол дасгалыг дахин үүсгэнэ
 
     def set_training_lesson(self, index):  # нээгдсэн lesson сонгоно
         unlocked = self.progress[self.language]["unlocked"]  # нээгдсэн тоо
+        if index == self.boost_index() and self.boost_available():
+            self.training_lesson_index = index  # сул товчны дасгал
+            self.boost_lesson = self.build_boost_lesson()  # шинэ статистикаар дахин үүсгэнэ
+            return True
         if 0 <= index < unlocked and index < len(TRAINING_LESSONS[self.language]):
             self.training_lesson_index = index  # сонголт шинэчилнэ
             return True
@@ -1834,7 +2025,10 @@ class TypingGame:  # үндсэн game class
         accuracy = self.score.accuracy()  # session accuracy
         lesson = self.current_training_lesson()  # дууссан lesson
         self.completed_training_index = self.training_lesson_index  # result lesson
-        needed = lesson_pass_accuracy(self.training_lesson_index + 1)  # тухайн хичээлийн босго
+        if self.is_boost_lesson():
+            needed = 70  # сул товчны дасгал нь давтлага тул босгыг зөөлөн барина
+        else:
+            needed = lesson_pass_accuracy(self.training_lesson_index + 1)  # тухайн хичээлийн босго
         self.training_pass_needed = needed  # result дээр харуулна
         self.training_passed = accuracy >= needed  # pass шалгана
         self.training_result_stars = training_stars(accuracy, needed)  # star тооцно
@@ -1846,17 +2040,34 @@ class TypingGame:  # үндсэн game class
             "wpm": max(int(old_best.get("wpm", 0)), self.score.wpm()),
             "stars": max(int(old_best.get("stars", 0)), self.training_result_stars),
         }  # best утгуудыг хадгална
-        if self.training_passed:
+        if self.training_passed and not self.is_boost_lesson():
+            # Сул товчны дасгал нь давтлага учраас шинэ хичээл нээхгүй.
             next_number = min(self.training_lesson_index + 2, len(TRAINING_LESSONS[self.language]))
             language_progress["unlocked"] = max(language_progress["unlocked"], next_number)
         save_progress(self.progress)  # progress JSON шинэчилнэ
         self.sound.play("star" if self.training_passed else "miss")  # үр дүнгийн дуу
         self.finish_game(self.training_passed)  # training result screen
 
+    def merge_key_stats(self):  # session-ийн товчны статистикийг хадгална
+        # Дараагийн удаа сул товчны дасгал үүсгэхэд ашиглагдана.
+        stats = self.progress[self.language].setdefault("keys", {})
+        for key, count in self.score.key_hits.items():
+            entry = stats.setdefault(key, {"hits": 0, "misses": 0})
+            entry["hits"] = entry.get("hits", 0) + count
+        for key, count in self.score.key_misses.items():
+            entry = stats.setdefault(key, {"hits": 0, "misses": 0})
+            entry["misses"] = entry.get("misses", 0) + count
+        self.boost_lesson = None  # шинэ статистикаар дахин үүсгэнэ
+        save_progress(self.progress)  # JSON шинэчилнэ
+
     def finish_game(self, won=False):  # тоглоом дуусгана
         # Тоглоом дуусах үед result screen рүү шилжиж high score хадгална.
         self.won = won  # result төрөл
         self.state = "game_over"  # result screen
+        self.merge_key_stats()  # товч тутмын явцыг хадгална
+        if self.session_seconds >= BREAK_SECONDS:
+            self.break_due = True  # амралт санал болгоно
+            self.session_seconds = 0.0  # дараагийн 10 минутыг дахин тоолно
         if not self.is_training_mode():
             save_highscore(self.score.score)  # challenge high score хадгална
             self.score.highscore = max(self.score.highscore, self.score.score)  # high score update
@@ -1872,10 +2083,22 @@ class TypingGame:  # үндсэн game class
             return "C"
         return "D"
 
+    def completed_lesson(self):  # result дэлгэц дээр харуулах хичээл
+        # completed_training_index нь сул товчны дасгал байж болох тул тусад нь шалгана.
+        lessons = TRAINING_LESSONS[self.language]
+        if self.completed_training_index >= len(lessons):
+            if self.boost_lesson is None:
+                self.boost_lesson = self.build_boost_lesson()
+            return self.boost_lesson
+        return lessons[max(0, self.completed_training_index)]
+
+    def completed_is_boost(self):  # дууссан дасгал нь сул товчны дасгал эсэх
+        return self.completed_training_index >= len(TRAINING_LESSONS[self.language])
+
     def result_mode_text(self):  # mode text
         language = self.ui(f"language_{self.language}")  # хэлний нэр
         if self.is_training_mode():
-            lesson = TRAINING_LESSONS[self.language][self.completed_training_index]
+            lesson = self.completed_lesson()
             return f"{language} {self.ui('training')} / {lesson['title']}"
         practice = self.ui("sentences") if self.is_sentence_mode() else self.ui("words")
         difficulty = self.ui(self.difficulty)  # difficulty
@@ -1903,8 +2126,8 @@ class TypingGame:  # үндсэн game class
         width = 64  # tile өргөн
         height = 46  # tile өндөр
         gap = 12  # tile хоорондын зай
-        per_row = 6  # мөрд байх tile
-        count = len(TRAINING_LESSONS[self.language])  # нийт lesson
+        per_row = 7  # мөрд байх tile
+        count = len(TRAINING_LESSONS[self.language]) + 1  # 12 хичээл + сул товчны дасгал
         row_width = per_row * width + (per_row - 1) * gap  # мөрийн өргөн
         left = WIDTH // 2 - row_width // 2  # мөрийг голлуулна
         rects = []
@@ -1999,9 +2222,9 @@ class TypingGame:  # үндсэн game class
         elif event.key == pygame.K_5:
             self.practice_mode = "sentences"  # Sentences сонгоно
         elif event.key == pygame.K_UP and self.is_training_mode():
-            self.set_training_lesson(self.training_lesson_index - 6)  # зураглалын дээд мөр
+            self.set_training_lesson(self.training_lesson_index - 7)  # зураглалын дээд мөр
         elif event.key == pygame.K_DOWN and self.is_training_mode():
-            self.set_training_lesson(self.training_lesson_index + 6)  # зураглалын доод мөр
+            self.set_training_lesson(self.training_lesson_index + 7)  # зураглалын доод мөр
         elif event.key == pygame.K_e and not self.is_training_mode():
             self.difficulty = "easy"  # E товчоор Easy mode сонгоно
         elif event.key == pygame.K_n and not self.is_training_mode():
@@ -2041,6 +2264,36 @@ class TypingGame:  # үндсэн game class
             self.show_coach(self.ui("hands_on") if self.show_hands else self.ui("hands_off"), CYAN, 1.4)
             return True
         return False
+
+    def record_hand_timing(self, letter):  # цохилт хоорондын хугацааг гарын хамаараар хуваана
+        # Хоёр гараар зөв бичдэг хүн гар сольж дарахдаа (F -> J) нэг гараар дарахаас
+        # хурдан байдаг, учир нь хоёр гар зэрэг хөдөлнө. Нэг хуруугаар хайж дардаг
+        # сурагчид энэ зөрүү гарахгүй тул үүнийг мэдэж зөвлөгөө өгч чадна.
+        now = pygame.time.get_ticks()  # одоогийн хугацаа
+        finger = finger_for_letter(letter, self.language)  # дарсан хуруу
+        hand = finger.split()[0] if finger and finger != "Thumbs" else None  # Left / Right
+        if hand and self.last_hand and self.last_key_time is not None:
+            gap = now - self.last_key_time  # хоёр цохилтын зөрүү
+            if HAND_INTERVAL_MIN <= gap <= HAND_INTERVAL_MAX:
+                bucket = "alt" if hand != self.last_hand else "same"  # гар сольсон эсэх
+                self.hand_intervals[bucket].append(gap)
+                self.maybe_nudge_two_hands()  # шаардлагатай бол зөвлөнө
+        self.last_hand = hand  # эрхий хуруу (зай) дараалал таслана
+        self.last_key_time = now
+
+    def uses_both_hands(self):  # хоёр гараар бичиж байгаа эсэх (мэдэгдэхгүй бол None)
+        alt = self.hand_intervals["alt"]  # гар сольсон цохилтууд
+        same = self.hand_intervals["same"]  # нэг гарын цохилтууд
+        if len(alt) < HAND_SAMPLE_MIN or len(same) < HAND_SAMPLE_MIN:
+            return None  # дүгнэхэд хэт бага sample
+        return median(alt) <= median(same) * HAND_SPEED_RATIO
+
+    def maybe_nudge_two_hands(self):  # нэг гараар бичиж байвал нэг удаа сануулна
+        if self.two_hand_nudged:
+            return
+        if self.uses_both_hands() is False:
+            self.two_hand_nudged = True
+            self.show_coach(self.ui("coach_two_hands"), ORANGE, 2.6)
 
     def space_is_reflex(self):  # дарсан зай нь "үг бүрийн дараах" reflex эсэх
         # Бичиж дассан хүн үг тутмын дараа зайг автоматаар дардаг. Хэрэв тухайн target-ийн
@@ -2094,6 +2347,7 @@ class TypingGame:  # үндсэн game class
             self.score.add_mistake()  # алдаа нэмнэ
             self.sound.play("miss")  # зөөлөн анхааруулах дуу
             self.score.add_finger_mistake(expected_letter, self.language)  # finger area
+            self.score.add_key_result(expected_letter, False)  # тухайн товчийн алдаа
             if self.target and self.target.remaining:
                 finger = finger_for_letter(expected_letter, self.language)  # зөв хуруу
                 finger_name = self.ui(FINGER_TEXT_KEYS[finger]) if finger else self.ui("unknown_area")
@@ -2116,6 +2370,8 @@ class TypingGame:  # үндсэн game class
         # Зөв үсэг бол score нэмээд laser болон жижиг particle effect гаргана.
         self.score.add_hit()  # зөв үсэг дарсан тул оноо болон combo нэмэгдэнэ
         self.sound.play("hit")  # товч дарсан баталгааны дуу
+        self.score.add_key_result(expected_letter, True)  # тухайн товчийн зөв даралт
+        self.record_hand_timing(expected_letter)  # хоёр гар ажиллаж байгаа эсэхийг хэмжинэ
         if self.score.combo == 25:
             self.show_coach(self.ui("coach_combo_3"), YELLOW, 2.0)  # x3 milestone
         elif self.score.combo == 10:
@@ -2300,6 +2556,7 @@ class TypingGame:  # үндсэн game class
             return
 
         self.score.update_time(dt)  # pause оруулахгүй active time
+        self.session_seconds += dt  # амралт сануулах хугацаа
 
         # Spawn timer хүрэхэд difficulty/level-ээр тохирох тооны шинэ үг гаргана.
         self.spawn_timer += dt  # spawn timer
@@ -2453,7 +2710,14 @@ class TypingGame:  # үндсэн game class
                 pygame.draw.rect(self.screen, fill, rect, border_radius=5)  # key fill
                 pygame.draw.rect(self.screen, border, rect, border_width, border_radius=5)  # key border
                 text = self.cache.render(self.font_key, cap, label_color)  # key cap
-                self.screen.blit(text, text.get_rect(center=rect.center))  # cap байрлуулна
+                self.screen.blit(text, text.get_rect(center=(rect.centerx + 3, rect.centery)))  # cap байрлуулна
+                # Хурууны дугаарыг булангийн жижиг тоогоор бичнэ: өнгө ялгаж хардаггүй
+                # сурагч ч аль хуруугаар дарахыг тоогоор нь харна.
+                number = FINGER_NUMBERS.get(finger)
+                if number:
+                    number_color = BLACK if is_next else (color if in_lesson else darken(MUTED, 0.7))
+                    number_image = self.cache.render(self.font_micro, number, number_color)
+                    self.screen.blit(number_image, (rect.x + 3, rect.y + 1))
                 if cap in (home_left, home_right):
                     # Долоовор хуруу тавих товчийг зураасаар тэмдэглэнэ (F ба J-ийн сэвх).
                     marker_color = WHITE if in_lesson else MUTED
@@ -2560,26 +2824,34 @@ class TypingGame:  # үндсэн game class
         self.screen.blit(header_image, header_image.get_rect(center=(WIDTH // 2, 302)))
 
         for rect, index in self.training_lesson_button_rects():
-            lesson = lessons[index]  # хичээлийн мэдээлэл
-            record = best.get(lesson["id"], {})  # хадгалсан үр дүн
+            is_boost = index == self.boost_index()  # сул товчны дасгалын tile эсэх
+            if is_boost:
+                lesson_id, locked = BOOST_LESSON_ID, not self.boost_available()
+            else:
+                lesson_id, locked = lessons[index]["id"], index >= unlocked
+            record = best.get(lesson_id, {})  # хадгалсан үр дүн
             try:
                 stars = int(record.get("stars", 0))
             except (TypeError, ValueError):
                 stars = 0
-            locked = index >= unlocked  # хаалттай эсэх
             selected = index == self.training_lesson_index  # сонгосон эсэх
             hovered = rect.collidepoint(mouse) and not locked  # mouse дээр байгаа эсэх
+            accent_color = PINK if is_boost else GREEN  # дасгалыг өнгөөр ялгана
             if locked:
                 fill, border = (12, 15, 24), darken(MUTED, 0.5)
             elif selected:
-                fill, border = (18, 62, 78), GREEN
+                fill, border = (18, 62, 78), accent_color
             else:
                 fill, border = (14, 24, 38), CYAN if hovered else MUTED
             pygame.draw.rect(self.screen, fill, rect, border_radius=8)  # tile fill
             pygame.draw.rect(self.screen, border, rect, 2 if selected or hovered else 1, border_radius=8)
             number_color = darken(MUTED, 0.75) if locked else WHITE
-            number = self.cache.render(self.font_small, str(index + 1), number_color)  # хичээлийн дугаар
-            self.screen.blit(number, number.get_rect(center=(rect.centerx, rect.y + 15)))
+            if is_boost:
+                # Font-д од тэмдэг байхгүй байж болох тул polygon-оор зурна.
+                self.draw_star_shape(rect.centerx, rect.y + 13, 7, number_color if locked else PINK)
+            else:
+                number = self.cache.render(self.font_small, str(index + 1), number_color)  # хичээлийн дугаар
+                self.screen.blit(number, number.get_rect(center=(rect.centerx, rect.y + 15)))
             if locked:
                 # Хаалттай хичээлийг жижиг цоожоор тэмдэглэнэ.
                 body = pygame.Rect(rect.centerx - 6, rect.bottom - 17, 12, 9)
@@ -2596,7 +2868,10 @@ class TypingGame:  # үндсэн game class
         title_text = f"{self.ui('lesson').upper()} {self.training_lesson_index + 1}/{len(lessons)}   {lesson['title']}"
         title = self.cache.render(self.font_small, title_text, WHITE)  # хичээлийн нэр
         self.screen.blit(title, title.get_rect(center=(card.centerx, card.y + 16)))
-        keys_line = f"{self.ui('new_keys')}: {lesson['new_keys']}    {self.ui('keys_learned')}: {lesson['focus']}"
+        if self.is_boost_lesson():
+            keys_line = f"{self.ui('practice_keys')}: {lesson['focus']}"  # сул товчнууд
+        else:
+            keys_line = f"{self.ui('new_keys')}: {lesson['new_keys']}    {self.ui('keys_learned')}: {lesson['focus']}"
         if record:
             keys_line += f"    {self.ui('best')}: {record.get('accuracy', 0)}%"
         keys_image = self.cache.render(self.font_tiny, keys_line, CYAN)  # шинэ болон дасгалын товч
@@ -2746,10 +3021,12 @@ class TypingGame:  # үндсэн game class
             text = self.cache.render(self.font_tiny, f"{name}: {keys}", WHITE)  # guide text
             self.screen.blit(text, (x, y))  # guide байрлуулна
 
+        legend = self.cache.render(self.font_tiny, self.ui("finger_number_legend"), CYAN)  # хурууны дугаар
+        self.screen.blit(legend, legend.get_rect(center=(WIDTH // 2, 606)))
         posture = self.cache.render(self.font_tiny, POSTURE_TIPS[self.language][0], GREEN)  # суух зөвлөгөө
-        self.screen.blit(posture, posture.get_rect(center=(WIDTH // 2, 606)))
+        self.screen.blit(posture, posture.get_rect(center=(WIDTH // 2, 626)))
         hint = self.cache.render(self.font_tiny, self.ui("tutorial_back_hint"), MUTED)  # hint
-        self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, 628)))  # hint байрлуулна
+        self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, 646)))  # hint байрлуулна
         for rect, _, label in self.back_button_rects():
             self.draw_action_button(rect, label, True)  # back button
 
@@ -2760,9 +3037,10 @@ class TypingGame:  # үндсэн game class
         pygame.draw.line(self.screen, accent, (0, TOP_BAR - 2), (WIDTH, TOP_BAR - 2), 2)  # салгах line
 
         if self.is_training_mode():
-            mode = self.ui("training_short")
+            boost = self.is_boost_lesson()  # сул товчны дасгал эсэх
+            mode = self.ui("boost_title") if boost else self.ui("training_short")
             level_label = self.ui("lesson").upper()
-            level_value = f"{self.training_lesson_index + 1:02d}"
+            level_value = "--" if boost else f"{self.training_lesson_index + 1:02d}"
             lives_label = self.ui("goal").upper()
             lives_value = f"{self.score.total_cleared}/{self.training_goal()}"
             lives_color = GREEN
@@ -2861,7 +3139,9 @@ class TypingGame:  # үндсэн game class
         text = self.cache.render(self.font_tiny, line, WHITE)  # progress text-ийг render хийнэ
         self.screen.blit(text, (bar.x, STATUS_Y + 2))  # progress text
 
-        if self.is_training_mode():
+        if self.is_boost_lesson():
+            info = self.current_training_lesson()["title"]  # сул товчны дасгалд дугаар байхгүй
+        elif self.is_training_mode():
             lesson = self.current_training_lesson()  # current lesson
             info = f"{self.ui('lesson_short')}{self.training_lesson_index + 1}  {lesson['title']}"
         else:
@@ -3044,7 +3324,7 @@ class TypingGame:  # үндсэн game class
         # Төгсгөлийн дэлгэц нь score, rank, weak area, restart/menu buttons харуулна.
         self.draw_background()  # background
         if self.is_training_mode():
-            lesson = TRAINING_LESSONS[self.language][self.completed_training_index]
+            lesson = self.completed_lesson()  # хичээл эсвэл сул товчны дасгал
             title_text = self.ui("lesson_complete") if self.training_passed else self.ui("keep_practicing")
             title_color = GREEN if self.training_passed else ORANGE
         else:
@@ -3056,7 +3336,9 @@ class TypingGame:  # үндсэн game class
         title = self.cache.render(self.font_big, title_text, title_color)  # title render
         self.screen.blit(title, title.get_rect(center=(WIDTH // 2, 92)))  # title байрлуулна
 
-        if self.is_training_mode():
+        if self.completed_is_boost():
+            subtitle_text = f"{lesson['title']}: {lesson['focus']}"  # сул товчны дасгал
+        elif self.is_training_mode():
             subtitle_text = (
                 f"{self.ui('lesson')} {self.completed_training_index + 1}"
                 f"/{len(TRAINING_LESSONS[self.language])} - {lesson['title']}"
@@ -3102,10 +3384,25 @@ class TypingGame:  # үндсэн game class
             weak_line = self.ui("no_mistakes")  # алдаагүй бол урамшуулна
             weak_color = GREEN
         else:
-            weak_line = f"{self.ui('practice_next')}: {self.score.weak_finger_area(self.language)}"  # дараа юуг дасгаллах
+            weak = self.weak_keys(4, letters_only=False)  # тухайн сурагчийн сул товчнууд
+            if weak:
+                keys_text = "  ".join(key_label(key, self.language).upper() for key in weak)
+                weak_line = f"{self.ui('practice_keys')}: {keys_text}"  # яг ямар товч
+            else:
+                weak_line = f"{self.ui('practice_next')}: {self.score.weak_finger_area(self.language)}"  # хуруугаар
             weak_color = YELLOW
         weak_image = self.cache.render(self.font_small, self.fit_text(self.font_small, weak_line, WIDTH - 80), weak_color)
         self.screen.blit(weak_image, weak_image.get_rect(center=(WIDTH // 2, 442)))
+
+        hands = self.uses_both_hands()  # хоёр гараар бичсэн эсэх
+        if hands is None:
+            hands_text, hands_color = self.ui("both_hands_unknown"), darken(MUTED, 0.95)
+        elif hands:
+            hands_text, hands_color = self.ui("both_hands_yes"), GREEN
+        else:
+            hands_text, hands_color = self.ui("both_hands_no"), ORANGE
+        hands_image = self.cache.render(self.font_small, f"{self.ui('both_hands')}: {hands_text}", hands_color)
+        self.screen.blit(hands_image, hands_image.get_rect(center=(WIDTH // 2, 468)))
 
         for index, (rect, _, label) in enumerate(self.game_over_button_rects()):
             self.draw_action_button(rect, label, index == 0)  # result button
@@ -3116,9 +3413,14 @@ class TypingGame:  # үндсэн game class
         hint = self.cache.render(self.font_tiny, hint_text, MUTED)  # shortcut hint
         self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, 556)))  # hint байрлуулна
 
-        tip_text = POSTURE_TIPS[self.language][self.tip_index % len(POSTURE_TIPS[self.language])]  # суух зөвлөгөө
-        tip_image = self.cache.render(self.font_tiny, f"{self.ui('tip')}: {tip_text}", GREEN)
-        self.screen.blit(tip_image, tip_image.get_rect(center=(WIDTH // 2, 590)))
+        if self.break_due:
+            # Мотор дадал нь урт нэг суултаас олон богино давтлагаар илүү сайн тогтдог.
+            break_image = self.cache.render(self.font_small, self.ui("break_time"), CYAN)
+            self.screen.blit(break_image, break_image.get_rect(center=(WIDTH // 2, 590)))
+        else:
+            tip_text = POSTURE_TIPS[self.language][self.tip_index % len(POSTURE_TIPS[self.language])]  # суух зөвлөгөө
+            tip_image = self.cache.render(self.font_tiny, f"{self.ui('tip')}: {tip_text}", GREEN)
+            self.screen.blit(tip_image, tip_image.get_rect(center=(WIDTH // 2, 590)))
 
         if self.is_training_mode():
             # Хичээлийн зураглал шиг жижиг od мөрөөр нийт явцыг сануулна.
