@@ -1,12 +1,13 @@
-# Neon Type Defender
-# File: main.py
-# Date: 2026-06-26
-# Python: 3.10 or newer
-# Tested with: Python 3.11.15
-# Environment: Local Python interpreter with pygame
-# Purpose: Typing game where the player destroys falling meteor words before they cross the Earth border.
-# Input: Keyboard typing, mouse menu clicks, and words_mn.txt for Mongolian words.
-# Output: Pygame game window, high score, and saved training progress.
+# Neon Type Defender - a touch typing tutor for absolute beginners.
+#
+# Guided training teaches the keyboard two keys at a time, in English or Mongolian
+# Cyrillic, with an on-screen keyboard and hand diagrams so learners never need to
+# look down at their hands. A free-play challenge mode is unlocked alongside it.
+#
+# Requires Python 3.10+ and pygame. Run "python src/main.py --check" to verify that
+# a machine is ready (font with Cyrillic support, writable save folder, audio).
+#
+# Licensed under the MIT License - see LICENSE.
 
 import array  # дууны sample buffer үүсгэнэ
 import json  # JSON файлд ашиглана

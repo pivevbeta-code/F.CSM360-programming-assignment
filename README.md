@@ -1,128 +1,97 @@
 # Neon Type Defender
 
-Программчлалын дадлагын бие даалтын хүрээнд хийсэн Python + Pygame дээрх бичих хурдны тоглоом.
+A touch typing tutor for absolute beginners, in **English and Mongolian Cyrillic**.
 
-Тоглоомын гол зорилго нь **6-р классын, keyboard-той анх танилцаж байгаа сурагчид** харахгүйгээр
-(touch typing) бичиж сурахад туслах юм. Иймд тоглоом хоёр том хэсэгтэй:
+Built for children around 10–12 years old who are meeting a keyboard for the first time. Guided
+training introduces **two new keys per lesson**, shows an on-screen keyboard with the next key lit
+and the correct finger highlighted, and gates progress on **accuracy rather than speed** — speed
+is what you get *after* accuracy, and rewarding fast-but-sloppy typing teaches a habit you then
+have to unlearn.
 
-- **Training (Сургалт)** - 12 шаттай, хичээл тутамд ердөө 2 шинэ товч нэмдэг заавартай дасгал.
-- **Challenge (Үг / Өгүүлбэр)** - сурсны дараа оноо, амь, түвшинтэй чөлөөт тоглоом.
+Proper Mongolian Cyrillic finger mapping is hard to find in typing tutors, which is the main
+reason this exists. It runs offline, needs no account, and stores nothing outside your computer.
 
-## Анхан шатны сурагчид зориулсан гол боломжууд
+*Монгол хэл дээрх тайлбарыг [доор](#монголоор) үзнэ үү.*
 
-- **Дэлгэц дээрх keyboard**: тоглох үед доор бүтэн keyboard харагдаж, дараа дарах товч цайран
-  анивчина. Сурагч гар доош харах шаардлагагүй тул зөв дадал эхнээсээ тогтоно.
-- **Хоёр гарын зураг**: дэлгэцийн хоёр талд гар зурагдаж, дарах ёстой хуруу цайрч тодорно.
-- **Тайван дасгал (1-6 хичээл)**: үг унахгүй, дэлгэцийн дунд зогсож сурагчийг хүлээнэ. Цаг
-  хугацааны дарамтгүй тул зөв хуруу хайх боломж гарна. 7-оос үг аажмаар унаж эхэлнэ.
-- **Дараа дарах үсэг** нь үгэн дээр ногоон хүрээгээр тодорно.
-- **Хичээл тутамд 2 шинэ товч**: Ө/Р (F/J)-ээс эхлээд бүх үсэг хүртэл шаталсан дараалал.
-- **Тэнцэх босго аажмаар өснө**: 1-4 хичээл 70%, 5-8 хичээл 80%, 9-12 хичээл 85%. Анхны хичээл
-  дээр сурагч бухимдахгүй, сүүлд шаардлага өснө.
-- **Хичээлийн зураглал**: үндсэн цэс дээр 12 хичээл tile-аар харагдаж, нээгдээгүй нь цоожтой,
-  дуусгасан нь 1-3 одтой байна.
-- **Долоовор хурууны товч** (F/J, Ө/Р) keyboard дээр зураасаар тэмдэглэгдэнэ.
-- **Гараа байрлуулах countdown**: тоглолт эхлэхийн өмнө "Хуруугаа үндсэн мөр дээр тавь" гэж
-  заагаад F/J товчийг тодруулна. Доод keyboard бүдгэрэхгүй.
-- **Live coach**: алдахад ямар товчийг аль хуруугаар дарахыг зөөлөн зөвлөнө, зөв бичихэд
-  "Сайн!", "Гоё!" гэх мэт дэмжих мессеж гарна.
-- **Дуут баталгаа**: зөв товч, үг бүтэх, алдах, шагнал тус бүрд өөр дуу гарна (файлгүй, өөрөө
-  үүсгэдэг). Дууны төхөөрөмж байхгүй бол тоглоом дуугүй хэвийн ажиллана.
-- **Зайг харуулах**: өгүүлбэрийн дасгал дээр space нь `·` цэгээр харагдана.
-- **Shift сануулга**: том үсэг бичих үед эсрэг гарын Shift товч тодорно.
-- **Сурагч тус бүрийн профайл**: тоглоом нээгдэхэд "Хэн тоглох вэ?" гэж асууна. 12 сурагчийн
-  явцыг тусад нь хадгална - од, нээгдсэн хичээл, сул товчны статистик бүгд тусдаа. Нэг
-  компьютерийг анги хуваан ашиглахад нэг нь нөгөөгийнхөө явцыг дарж бичихгүй. Нэрээ хулганаар
-  сонгоод, цэснээс `Нэр солих` дарж өөрчилнө (бичиж сураагүй хүүхэд нэрээ бичих шаардлагагүй).
-- **Гарын хэл буруу байхыг мэдэрнэ**: Монгол хичээл дээр Латин үсэг (эсвэл Англи хичээл дээр
-  Кирилл) ирвэл сурагч буруу дараагүй, компьютер нь өөр хэл дээр байна гэсэн үг. Тоглоом
-  **эдгээрийг алдаа гэж тооцохгүй**, харин том анхааруулга гаргаж `Ctrl+Space` дарахыг заана.
-  Зөв үсэг ирмэгц анхааруулга өөрөө алга болно. Ингэснээр хүүхэд "би буруу байна" гэж бодохгүй.
-- **Сул товчны адаптив дасгал** (зураглалын одтой tile): товч тутмын зөв/алдааны тоог
-  `progress.json`-д хуримтлуулж, тухайн сурагчийн хамгийн их алддаг товчнуудаас дасгал өөрөө
-  үүсгэнэ. Хичээл бүр бүх товчийг тэнцүү давтдаг бол энэ нь зөвхөн сул товч дээр давталтыг
-  төвлөрүүлнэ. 1-р хичээлийг дуусгасны дараа нээгдэх бөгөөд шинэ хичээл нээхгүй (зөвхөн давтлага).
-- **Хоёр гараар бичиж байгааг шалгана**: гар сольж дарах (Ө → Р) хугацаа нь нэг гараар дарахаас
-  мэдэгдэхүйц хурдан байдаг. Нэг хуруугаар "хайж" дардаг сурагчид энэ зөрүү гарахгүй тул
-  тоглоом түүнийг мэдээд "хоёр гараа ашигла" гэж зөөлөн сануулж, үр дүнд дүгнэлт харуулна.
-  Хэмжилт хүрэлцэхгүй бол таамаглахгүй, "дүгнэхэд бичилт хүрэлцсэнгүй" гэж шударгаар хэлнэ.
-- **Хурууны дугаар товч дээр**: 1 чигчий, 2 ядам, 3 дунд, 4 долоовор, T эрхий. Өнгө ялгаж
-  хардаггүй сурагч ч аль хуруугаар дарахыг тоогоор нь харна.
-- **Амралтын сануулга**: 10 минут дасгалласны дараа амсхийхийг санал болгоно. Мотор дадал нь
-  урт нэг суултаас олон богино давтлагаар илүү сайн тогтдог.
-- **Хичээл бүр 3-4 минутын давталттай**: хуруунд тогтоход олон зуун давталт хэрэгтэй тул
-  1-4 хичээл 28 дасгал, 5-11 хичээл 24 дасгал, 12 хичээл 6 өгүүлбэртэй (нэг хичээл ~60-180
-  даралт). Үр дүнгийн дэлгэц дээр хичээлийг хэд дахин дасгалласныг харуулж, 3 дахин давтахыг
-  зөвлөнө.
-- **Reflex зайг хүлээж авна**: бичиж дассан хүн үг тутмын дараа зайг автоматаар дардаг. Тэр зайг
-  алдаа гэж тооцохгүй, тоглоомыг ч зогсоохгүй, зөвхөн space bar ногооноор анивчиж баталгаажна.
-  Харин үгийн дундах зай нь жинхэнэ алдаа хэвээр (жишээ нь "Ke ep").
-- **Алдсан дасгал дахин давтагдана**: буруу бичсэн target хоёр өөр target-ийн дараа дахин гарна.
-- **ESC нь тоглоомыг хаахгүй**, зөвхөн түр зогсооно. Сурагч санамсаргүй гарахгүй.
-- **F1 / F2 / F3** товчоор keyboard, дуу, гарын зургийг нуух/харуулах боломжтой.
-- **Weak area**: тоглолтын дараа аль хуруу их алдсаныг, алдаагүй бол урамшуулах мессеж харуулна.
-- Бүх текст Англи/Монгол хэлээр бүрэн солигдоно (цэс, HUD, tutorial, зөвлөгөө, үр дүн).
-- Монгол Cyrillic layout-ийн товчнуудыг физик keyboard-ийн хурууны бүсээр зөв тааруулсан.
+## Why it works for beginners
 
-## Training хичээлүүд
+- **On-screen keyboard while you type.** The next key pulses, keys in the current lesson glow in
+  their finger colour, keys not yet taught stay dim. Looking down at your hands is the one habit
+  that caps people at ~30 wpm for life, so the keyboard lives on the screen instead.
+- **Hand diagrams** on both sides, with the finger you should use highlighted.
+- **No time pressure while learning the keys.** In lessons 1–6 the word does not fall; it waits
+  for you. Falling starts at lesson 7, slowly.
+- **Two new keys per lesson**, from `F J` / `Ө Р` to the full alphabet in 12 steps.
+- **The unlock bar rises gradually** — 70% for lessons 1–4, 80% for 5–8, 85% after that — so a
+  first attempt is not punished.
+- **Finger numbers printed on every key** (1 pinky … 4 index, T thumb), so the guidance does not
+  depend on telling eight colours apart.
+- **Adaptive weak-key practice.** Per-key hits and misses accumulate, and a generated drill
+  concentrates repetition on *your* weakest keys, mixing synthetic reps with real words from
+  lessons already passed.
+- **One-finger typing is detected** — see [how the hand check works](#how-the-hand-check-works).
+- **A reflex space after a word is accepted, not punished.** Experienced typists tap space after
+  every word; that is correct habit, so it costs nothing. A space *inside* a word is still a
+  mistake.
+- **Wrong keyboard language is detected.** Latin letters during a Mongolian lesson mean the
+  computer is set up wrong, not that the child pressed the wrong key — those presses are not
+  counted, and the game shows which key switches layout.
+- **Per-student profiles.** 12 slots picked with the mouse, because a child who cannot type yet
+  cannot type their own name. Stars, unlocked lessons and weak-key data stay separate, so a shared
+  classroom machine does not blend everyone's progress together.
+- **Lessons run 3–4 minutes**, because motor memory needs hundreds of repetitions, and the result
+  screen tracks how many times each lesson has been practised.
+- **Break reminder** after 10 minutes — short daily sessions beat long ones.
+- Encouraging feedback throughout, a live coach that names the next key and finger after a
+  mistake, generated sound effects with no asset files, visible `·` for spaces in sentence
+  lessons, a Shift hint on the opposite hand for capitals, and `F1`/`F2`/`F3` to hide the
+  keyboard, sound or hands.
+- `ESC` pauses instead of quitting, so nobody loses a lesson by accident.
+- Every screen is fully translated between English and Mongolian.
 
-| # | Англи шинэ товч | Монгол шинэ товч | Тайлбар |
+## Lessons
+
+| # | English keys | Mongolian keys | Focus |
 |---|---|---|---|
-| 1 | F J | Ө Р | Долоовор хурууны үндсэн товч |
-| 2 | D K | Б О | Дунд хуруу |
-| 3 | S L | Ы Л | Ядам хуруу |
-| 4 | A ; | Й Д | Чигчий хуруу - найман хуруу байрандаа |
-| 5 | - | - | Үндсэн мөрийн жинхэнэ үгс |
-| 6 | G H | А Х | Долоовор хуруу дотогш сунгах |
-| 7 | E I | У Ш | Дээд мөр (үг унаж эхэлнэ) |
-| 8 | R U T Y | Ж Г Э Н | Дээд мөрийн долоовор хуруу |
-| 9 | W O Q P | Ц Ү Ф З | Дээд мөр бүрэн |
-| 10 | V B N M | С М И Т | Доод мөрийн долоовор хуруу |
-| 11 | C X Z , . | Ё Ь Ч В Я Ю | Доод мөр бүрэн - бүх үсэг сурлаа |
-| 12 | Shift, зай, цэг | Shift, зай, цэг | Өгүүлбэр ба том үсэг |
+| 1 | F J | Ө Р | Index fingers, home keys |
+| 2 | D K | Б О | Middle fingers |
+| 3 | S L | Ы Л | Ring fingers |
+| 4 | A ; | Й Д | Little fingers — all eight fingers home |
+| 5 | – | – | Real home-row words |
+| 6 | G H | А Х | Index fingers stretching inward |
+| 7 | E I | У Ш | Top row (words start moving) |
+| 8 | R U T Y | Ж Г Э Н | Top row, index fingers |
+| 9 | W O Q P | Ц Ү Ф З | Top row complete |
+| 10 | V B N M | С М И Т | Bottom row, index fingers |
+| 11 | C X Z , . | Ё Ь Ч В Я Ю | Bottom row — every letter learned |
+| 12 | Shift, space, punctuation | Shift, зай, цэг | Sentences and capitals |
 
-Од авах нөхцөл: тухайн хичээлийн босгыг давбал 1 од, босго ба 100%-ийн дундажаас дээш 2 од,
-97%-аас дээш 3 од.
+Stars: one for clearing the lesson's accuracy bar, two above the midpoint between that bar and
+100%, three at 97%+. A 13th tile on the lesson map is the generated weak-key drill, which unlocks
+after lesson 1 and never unlocks lessons itself — it is pure repetition.
 
-Зураглалын 13 дахь (одтой) tile нь **сул товчны дасгал**. Энэ нь тогтсон хичээл биш, харин
-сурагчийн алдааны статистикаас автоматаар үүсдэг давтлага юм.
+## How the hand check works
 
-## Тоглоом юуг хэрхэн хардаг вэ
+The game cannot see which finger you use; a keyboard only reports the character. But it can infer
+it from **timing**: someone using both hands correctly is markedly faster on alternating-hand
+pairs (`F` → `J`) than on same-hand pairs, because the hands move in parallel. Someone moving one
+finger to every key shows no such gap.
 
-Тоглоом ямар хуруугаар дарж байгааг шууд мэдэж чадахгүй (keyboard нь зөвхөн ямар үсэг дарсныг
-мэдэгдэнэ). Гэхдээ **цохилт хоорондын хугацаанаас** дүгнэж чадна: хоёр гараа зөв ашигладаг хүн
-гар сольж дарахдаа хоёр гар зэрэг хөдөлдөг тул мэдэгдэхүйц хурдан байдаг. Нэг хуруугаар бүх
-товчийг дардаг сурагчид ийм зөрүү гарахгүй. Тоглоом гар солих болон нэг гарын цохилтуудын
-медианыг харьцуулж, дор хаяж 8-8 хэмжилт цугларсан үед л дүгнэлт гаргана.
+So the game buckets each keystroke interval by hand pair, compares the medians, and nudges once if
+there is no alternation advantage. It discards intervals over 2s (thinking pauses) and under 20ms
+(key repeat), and **refuses to guess** below 8 samples per bucket — the result screen says "not
+enough typing to tell" rather than inventing a verdict.
 
-## Challenge горим
+Honest limitation: for a true beginner, keystroke intervals are dominated by *visual search time*,
+which swamps the hand-movement signal. This check becomes reliable once the learner is past
+hunting for keys.
 
-- Easy: 8 амь, удаан хурд, нэг дор нэг target
-- Normal: 5 амь, үндсэн хурд
-- Hard: 3 амь, хурдан үг, 2-р түвшнээс олон үг зэрэг гарна
-- Words: Англи эсвэл Монгол үг унана
-- Sentences: богино өгүүлбэр нэг мөрөөр удаан унана
-- Combo систем: 10 зөв дараалалд `x2`, 25-д `x3` онооны үржүүлэгч ба Overdrive visual
-- Mission complete: 5-р түвшний үгсийг дуусгавал ялалт
-- High score `highscore.json` файлд хадгалагдана
+## Install and run
 
-## Ашигласан ойлголтууд
-
-- **Class/Object:** `TypingGame`, `FallingWord`, `WordBank`, `ScoreKeeper`, `TextCache`, `SoundKit`, `Particle`
-- **List:** дэлгэц дээрх үгс, particle effect, keyboard-ын мөрүүд
-- **Set:** нэг түвшинд давхардах үгийг багасгах, хичээлийн товчны сан
-- **Dictionary:** UI text, хичээлийн өгөгдөл, text render cache, JSON progress
-- **Linear search:** дарагдсан үсэгтэй таарах үгийг active үгсээс хайх
-- **File I/O:** Монгол үгийн сан, high score, товч тутмын статистик унших/бичих
-- **Математик:** sine долгионоор дуу үүсгэх, arc/polygon-оор од болон гар зурах
-- **Статистик:** медиан, Laplace тэгшитгэлтэй алдааны хувь (бага давтсан товч хэт өөдөс болохгүй)
-
-## Суулгах ба ажиллуулах
-
-Mac дээр Terminal нээгээд дараах алхмуудыг ажиллуулна.
+**macOS / Linux**
 
 ```bash
-git clone <your-repository-url>
+git clone <repository-url>
 cd neon-type-defender
 python3 -m venv .venv
 source .venv/bin/activate
@@ -130,48 +99,82 @@ python -m pip install -r requirements.txt
 python src/main.py
 ```
 
-Хэрэв аль хэдийн татсан folder дээр ажиллуулж байгаа бол зөвхөн:
+**Windows** — double-click `run_windows.bat`. The first run creates a virtual environment and
+installs pygame; after that it opens straight away. If Python is missing, install 3.10+ from
+python.org and tick **"Add Python to PATH"**.
+
+**Check a machine before a class:**
 
 ```bash
-cd neon-type-defender
-source .venv/bin/activate
-python src/main.py
+python src/main.py --check     # macOS / Linux
+run_windows.bat check          # Windows
 ```
 
-## Удирдлага
+This prints the Python and pygame versions, the chosen font and whether it can render Cyrillic,
+the save folder, audio availability and the Mongolian word count. `Cyrillic : OK` means the
+Mongolian lessons will display correctly.
 
-Эхлэх дэлгэц:
+**Package as a single executable** (handy for a computer lab):
 
-- Нэр дээрээ **хулганаар дар** (эсвэл сумаар сонгоод `Enter`)
+```bash
+python -m pip install pyinstaller
+pyinstaller --onefile --windowed --add-data "src/words_mn.txt:." src/main.py
+```
 
-Үндсэн цэс:
+## Controls
 
-- Баруун дээд буланд `Сурагч солих` ба `Нэр солих` товч
-- `1` / `2`: Англи / Монгол хэл
-- `3` / `4` / `5`: Сургалт / Үг / Өгүүлбэр
-- `←` `→`: хичээл сонгох, `↑` `↓`: зураглалын мөр солих
-- `E` / `N` / `H`: Easy, Normal, Hard (Challenge үед)
-- `T`: товчлуурын заавар
-- `Enter` эсвэл `START` дарж эхлэх
+Start screen: click your name, or pick it with the arrow keys and press `Enter`.
 
-Тоглох үед:
+Main menu:
 
-- `ESC`: түр зогсоох (гарахгүй). **Зай нь бичих товч тул түр зогсоохгүй.**
-- Үг дуусмагц зай дарвал алдаа болохгүй, ногооноор баталгаажина
-- Countdown үед `Enter`: шууд эхлэх
-- `F1`: дэлгэцийн keyboard нуух/харуулах
-- `F2`: дуу хаах/асаах
-- `F3`: гарын зураг нуух/харуулах
-- `R` / `Р`: дахин эхлэх, `M` / `М`: үндсэн цэс
+- `1` / `2` — English / Mongolian
+- `3` / `4` / `5` — Training / Words / Sentences
+- `←` `→` — choose lesson, `↑` `↓` — move a row on the lesson map
+- `E` / `N` / `H` — Easy / Normal / Hard (challenge modes)
+- `T` — keyboard tutorial
+- `Enter` or the START button — begin
+- Top right — `Change student` and `Rename`
 
-Pause болон үр дүнгийн дэлгэц дээрх товчлууруудыг mouse-аар дарж болно. Хичээлийн зураглалын
-tile-уудыг мөн mouse-аар сонгоно.
+While typing:
 
-## Файлын бүтэц
+- `ESC` — pause (it does not quit). **Space is a typing key and never pauses.**
+- `Enter` during the countdown — start immediately
+- `F1` keyboard, `F2` sound, `F3` hands
+- `R` restart, `M` main menu
+
+Pause, result and lesson-map buttons all work with the mouse.
+
+## Challenge modes
+
+Easy gives 8 lives with one slow word at a time, Normal 5 lives, Hard 3 lives with faster words
+and several on screen from level 2. Words and Sentences are available in both languages. A combo
+system multiplies score at 10 and 25 correct keystrokes in a row, and clearing level 5 wins. High
+scores are stored in `highscore.json`.
+
+## Notes and limitations
+
+- **Mongolian lessons need the OS keyboard set to Mongolian** (macOS: *Settings → Keyboard → Input
+  Sources → Mongolian*; Windows: add the Mongolian language). If you forget, the game detects it
+  and tells you which key to press instead of counting mistakes.
+- **Only tested on macOS.** The Windows-specific failure modes have been fixed by inspection —
+  Cyrillic-capable font selection, a writable save-folder fallback, and the correct layout
+  shortcut (`Win + Space`, not `Ctrl + Space`) — but run `--check` on one Windows machine before
+  deploying to a lab.
+- **The game cannot verify which finger you actually use.** It shows and infers, but a determined
+  learner can finish every lesson with one finger. The timing check above is a heuristic.
+- **The Mongolian word lists would benefit from a native speaker's review.** Short repetition
+  drills are meaningless on purpose, but the items presented as words should all be real words.
+- `progress.json` and `highscore.json` are created on first play and stay on that computer. They
+  are in `.gitignore` and never uploaded. A corrupted or hand-edited file is sanitised rather than
+  crashing the game. If the program folder is read-only, saves go to `%APPDATA%` on Windows or
+  your home directory elsewhere.
+
+## Project structure
 
 ```text
 neon-type-defender/
 ├── README.md
+├── LICENSE
 ├── requirements.txt
 ├── run_windows.bat
 ├── src/
@@ -180,45 +183,50 @@ neon-type-defender/
 └── .gitignore
 ```
 
-## Тэмдэглэл
+A single-file game in `src/main.py`, built on pygame with no other dependencies. It is organised
+as a state machine (`profile → menu → countdown → playing → paused → result`), with `TypingGame`
+owning the loop and small classes for the falling words, word bank, score keeping, generated
+sounds and visual effects. Source comments are written in Mongolian.
 
-`highscore.json` болон `progress.json` файлууд тоглосны дараа автоматаар үүснэ. Эдгээр нь тухайн
-төхөөрөмжийн local record тул GitHub руу орох шаардлагагүй, `.gitignore`-д орсон.
+## Licence
 
-Хичээлийн тоо 5-аас 12 болж өссөн тул хуучин `progress.json` дээрх нээгдсэн түвшин хадгалагдах ч
-өмнөх хичээлийн од/оноо шинэ хичээлүүдтэй таарахгүй байж болно. Шинээр эхлэхийг хүсвэл
-`progress.json`-ыг устгахад л хангалттай. Файл гараар засагдсан эсвэл эвдэрсэн ч тоглоом унахгүй,
-буруу утгыг шүүгээд анхны төлөвөөс үргэлжилнэ.
+MIT — see [LICENSE](LICENSE).
 
-**Монгол хичээлийн тухай:** Кирилл үсэг бичихийн тулд компьютерын гарын хэлийг Монгол болгосон
-байх шаардлагатай (macOS: `Системийн тохиргоо → Keyboard → Input Sources → Mongolian`,
-Windows: `Хэл нэмэх → Монгол`). Мартсан ч зүгээр - тоглоом өөрөө мэдээд анхааруулга гаргана,
-тэр даралтуудыг алдаа гэж тооцохгүй.
+---
 
-## Windows дээр ажиллуулах
+## Монголоор
 
-`run_windows.bat` файл дээр давхар дарна. Анх удаа virtual environment үүсгэж pygame суулгах
-тул хэдэн минут болно, дараа нь шууд нээгдэнэ. Python суугаагүй бол `python.org`-оос Python
-3.10+ татаж, суулгахдаа **"Add Python to PATH"** гэсэн хайрцгийг чагтлана.
+**Neon Type Defender** — Англи болон Монгол Кирилл дээр харахгүйгээр бичиж сурах тоглоом. 10-12
+насны, keyboard-той анх танилцаж байгаа хүүхдэд зориулсан.
 
-**Ангид тараахаас өмнө шалгах:**
+- **Хичээл тутам ердөө 2 шинэ товч** — `Ө Р`-ээс бүх үсэг хүртэл 12 шат
+- **Дэлгэц дээр keyboard**: дараа дарах товч анивчиж, дарах хуруу тодорно. Гар доош харах
+  шаардлагагүй тул зөв дадал эхнээсээ тогтоно
+- **1-6 хичээлд үг унахгүй**, зогсож хүлээнэ. 7-оос аажмаар унаж эхэлнэ
+- **Хурд биш зөв бичилтээр** давшина (1-4 хичээл 70%, 5-8 нь 80%, дараа нь 85%)
+- **Товч бүр дээр хурууны дугаар** (1 чигчий … 4 долоовор, T эрхий) — өнгө ялгаж хардаггүй
+  хүүхэд ч ойлгоно
+- **Сул товчны адаптив дасгал** — хамгийн их алддаг товчнууд дээр давталтыг төвлөрүүлнэ
+- **Нэг хуруугаар бичиж байгааг** цохилтын хугацаагаар мэдэж, зөөлөн сануулна
+- **Гарын хэл буруу байхыг** мэдээд алдаа гэж тооцохгүй, `Win + Space` (Mac: `Ctrl + Space`)
+  дарахыг заана
+- **Сурагч тус бүрийн профайл** (12 нэр, хулганаар сонгоно) — нэг компьютерийг анги хуваан
+  ашиглахад явц хоорондоо холилдохгүй
+- **Хичээл 3-4 минут** давталттай, 3 дахин давтахыг зөвлөнө
+- 10 минут дасгалласны дараа амралт санал болгоно
+- `ESC` нь тоглоомыг хаахгүй, зөвхөн түр зогсооно
+
+**Ажиллуулах:** Windows дээр `run_windows.bat` дээр давхар дарна. Mac дээр:
 
 ```bash
-python src/main.py --check          # Mac / Linux
-run_windows.bat check               # Windows
+python3 -m venv .venv && source .venv/bin/activate
+python -m pip install -r requirements.txt
+python src/main.py
 ```
 
-Энэ команд Python, pygame, font (Кирилл дэмждэг эсэх), хадгалах folder, дуу, Монгол үгийн
-сангийн тоог хэвлэнэ. `Cyrillic : OK` гэж гарвал Монгол хичээл зөв харагдана.
+**Ангид тараахаас өмнө** `python src/main.py --check` ажиллуулж, `Cyrillic : OK` гэж гарахыг
+шалгаарай.
 
-**Нэг `.exe` болгож савлах** (лабораторид USB-ээр тараахад хялбар):
-
-```bash
-python -m pip install pyinstaller
-pyinstaller --onefile --windowed --add-data "src/words_mn.txt:." src/main.py
-```
-
-Тоглоомыг зөвхөн macOS дээр туршсан тул Windows дээр эхлээд нэг компьютер дээр `--check`
-ажиллуулаад дараа нь тараахыг зөвлөе. Windows дээр гарын хэл солих товч нь `Win + Space`
-(tоглоом OS-ээ хараад зөв товчийг өөрөө харуулна). Мөн тоглоом Program Files зэрэг бичих
-эрхгүй folder-т байвал явцыг автоматаар `%APPDATA%\NeonTypeDefender` руу хадгална.
+**Анхаарах:** Монгол хичээлд компьютерын гарын хэл Монгол байх шаардлагатай. Тоглоомыг зөвхөн
+macOS дээр туршсан тул Windows дээр эхлээд шалгаарай. Монгол үгсийг багш хүнээр хянуулах нь
+зүйтэй. Хүүхдийн явц зөвхөн тухайн компьютер дээр хадгалагдаж, хаана ч илгээгддэггүй.
