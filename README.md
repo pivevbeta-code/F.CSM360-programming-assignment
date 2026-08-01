@@ -13,6 +13,20 @@ reason this exists. It runs offline, needs no account, and stores nothing outsid
 
 *Монгол хэл дээрх тайлбарыг [доор](#монголоор) үзнэ үү.*
 
+![A calm first lesson: the word waits, the next key pulses on the on-screen keyboard, and the
+finger to use is highlighted on the hands](docs/play_en_L1.png)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/menu_en_training.png" alt="Lesson map with locked lessons and earned stars"></td>
+<td width="50%"><img src="docs/tutorial_en.png" alt="Keyboard tutorial showing which finger owns each key"></td>
+</tr>
+<tr>
+<td><img src="docs/result_en_L1.png" alt="Result screen with stars, weak keys and a two-hand verdict"></td>
+<td><img src="docs/layout_warning_mn.png" alt="Wrong keyboard layout detected during a Mongolian lesson"></td>
+</tr>
+</table>
+
 ## Why it works for beginners
 
 - **On-screen keyboard while you type.** The next key pulses, keys in the current lesson glow in
@@ -169,6 +183,25 @@ scores are stored in `highscore.json`.
   crashing the game. If the program folder is read-only, saves go to `%APPDATA%` on Windows or
   your home directory elsewhere.
 
+## Tests
+
+The game is covered by a headless end-to-end suite that drives the real game loop with synthetic
+key events — no display or sound card needed:
+
+```bash
+python tests/test_game.py            # full run, a few minutes
+python tests/test_game.py --quick    # fast subset
+python tests/test_game.py --shots out/   # also write screenshots to out/
+```
+
+It plays every lesson in both languages to completion, sweeps every practice mode and difficulty,
+and asserts the behaviour that matters for beginners: a wrong keyboard layout or a reflex space is
+never counted as a mistake, a mid-word space still is, each student's progress stays separate, the
+adaptive drill targets keys the learner actually misses, the two-hand check stays silent when it
+has too little data, and a corrupted save file is repaired rather than crashing the game. It also
+verifies that every lesson item is typeable on that language's keyboard layout and only uses keys
+the curriculum has already introduced.
+
 ## Project structure
 
 ```text
@@ -177,9 +210,12 @@ neon-type-defender/
 ├── LICENSE
 ├── requirements.txt
 ├── run_windows.bat
+├── docs/                 # screenshots used by this README
 ├── src/
 │   ├── main.py
 │   └── words_mn.txt
+├── tests/
+│   └── test_game.py
 └── .gitignore
 ```
 
