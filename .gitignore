@@ -10,3 +10,9 @@ progress.json
 # Хуучин хувилбарын нөөц (шаардлагагүй бол устгаж болно).
 backup_v1_main.py
 backup_v1_README.md
+
+# PyInstaller build output
+build/
+dist/
+*.spec
+screenshots/

@@ -1,5 +1,9 @@
 # Neon Type Defender
 
+[![tests](https://github.com/pivevbeta-code/neon-type-defender/actions/workflows/tests.yml/badge.svg)](https://github.com/pivevbeta-code/neon-type-defender/actions/workflows/tests.yml)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+[![python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+
 A touch typing tutor for absolute beginners, in **English and Mongolian Cyrillic**.
 
 Built for children around 10–12 years old who are meeting a keyboard for the first time. Guided
@@ -100,6 +104,14 @@ Honest limitation: for a true beginner, keystroke intervals are dominated by *vi
 which swamps the hand-movement signal. This check becomes reliable once the learner is past
 hunting for keys.
 
+## Download
+
+Grab a ready-to-run build for your system from the
+[latest release](https://github.com/pivevbeta-code/neon-type-defender/releases/latest) — no Python
+installation needed. Windows, macOS and Linux builds are produced automatically for every release.
+
+To run from source instead, see below.
+
 ## Install and run
 
 **macOS / Linux**
@@ -170,9 +182,8 @@ scores are stored in `highscore.json`.
 - **Mongolian lessons need the OS keyboard set to Mongolian** (macOS: *Settings → Keyboard → Input
   Sources → Mongolian*; Windows: add the Mongolian language). If you forget, the game detects it
   and tells you which key to press instead of counting mistakes.
-- **Only tested on macOS.** The Windows-specific failure modes have been fixed by inspection —
-  Cyrillic-capable font selection, a writable save-folder fallback, and the correct layout
-  shortcut (`Win + Space`, not `Ctrl + Space`) — but run `--check` on one Windows machine before
+- **Windows and Linux are covered by CI**, which runs the full suite and `--check` on real
+  runners, but the game has only been played by hand on macOS. Run `--check` on one machine before
   deploying to a lab.
 - **The game cannot verify which finger you actually use.** It shows and infers, but a determined
   learner can finish every lesson with one finger. The timing check above is a heuristic.
@@ -194,6 +205,8 @@ python tests/test_game.py --quick    # fast subset
 python tests/test_game.py --shots out/   # also write screenshots to out/
 ```
 
+CI runs it on Linux, macOS **and Windows** across Python 3.10 and 3.13 for every push.
+
 It plays every lesson in both languages to completion, sweeps every practice mode and difficulty,
 and asserts the behaviour that matters for beginners: a wrong keyboard layout or a reflex space is
 never counted as a mistake, a mid-word space still is, each student's progress stays separate, the
@@ -208,8 +221,10 @@ the curriculum has already introduced.
 neon-type-defender/
 ├── README.md
 ├── LICENSE
+├── CONTRIBUTING.md
 ├── requirements.txt
 ├── run_windows.bat
+├── .github/workflows/    # CI and release automation
 ├── docs/                 # screenshots used by this README
 ├── src/
 │   ├── main.py
@@ -223,6 +238,11 @@ A single-file game in `src/main.py`, built on pygame with no other dependencies.
 as a state machine (`profile → menu → countdown → playing → paused → result`), with `TypingGame`
 owning the loop and small classes for the falling words, word bank, score keeping, generated
 sounds and visual effects. Source comments are written in Mongolian.
+
+## Contributing
+
+New languages, native-speaker review of the word lists, and testing on hardware we do not have are
+all genuinely useful — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 

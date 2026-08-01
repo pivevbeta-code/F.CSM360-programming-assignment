@@ -226,28 +226,40 @@ def key_position(letter, language="en"):  # үсэг keyboard-ын хаана б
     return None
 
 
-BASE_DIR = Path(__file__).resolve().parent  # src path
-PROJECT_DIR = BASE_DIR.parent  # project root
+FROZEN = getattr(sys, "frozen", False)  # PyInstaller-ээр .exe болсон эсэх
+
+if FROZEN:
+    # PyInstaller onefile нь өгөгдлийг түр хавтас (_MEIPASS) руу задалдаг тул
+    # words_mn.txt-г тэндээс уншина. Түр хавтас тоглоом хаагдахад устдаг учир
+    # явцыг тэнд хадгалж болохгүй.
+    BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    PROJECT_DIR = Path(sys.executable).resolve().parent  # exe байгаа хавтас
+else:
+    BASE_DIR = Path(__file__).resolve().parent  # src path
+    PROJECT_DIR = BASE_DIR.parent  # project root
 MN_WORDS_FILE = BASE_DIR / "words_mn.txt"  # Монгол үгс
 
 
-def resolve_save_dir():  # бичих боломжтой folder хайна
-    # Тоглоом Program Files эсвэл зөвхөн уншигдах USB дээр байвал project folder-д
-    # бичиж чадахгүй. Тэр үед хэрэглэгчийн folder руу хадгалж, явц алдагдахаас сэргийлнэ.
-    probe = PROJECT_DIR / ".ntd_write_test"
-    try:
-        probe.write_text("ok", encoding="utf-8")
-        probe.unlink()
-        return PROJECT_DIR
-    except OSError:
-        pass
+def user_data_dir():  # хэрэглэгчийн бичих боломжтой хавтас
     base = os.environ.get("APPDATA") or os.environ.get("XDG_DATA_HOME") or str(Path.home())
-    fallback = Path(base) / "NeonTypeDefender"
-    try:
-        fallback.mkdir(parents=True, exist_ok=True)
-        return fallback
-    except OSError:
-        return PROJECT_DIR  # хадгалж чадахгүй ч тоглоом ажиллана
+    return Path(base) / "NeonTypeDefender"
+
+
+def resolve_save_dir():  # бичих боломжтой folder хайна
+    # Тоглоом Program Files, зөвхөн уншигдах USB, эсвэл .exe хэлбэрээр байвал
+    # хажууд нь бичиж чадахгүй. Тэр үед хэрэглэгчийн folder руу хадгалж, явц
+    # алдагдахаас сэргийлнэ.
+    candidates = [user_data_dir(), PROJECT_DIR] if FROZEN else [PROJECT_DIR, user_data_dir()]
+    for candidate in candidates:
+        try:
+            candidate.mkdir(parents=True, exist_ok=True)
+            probe = candidate / ".ntd_write_test"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink()
+            return candidate
+        except OSError:
+            continue
+    return PROJECT_DIR  # хадгалж чадахгүй ч тоглоом ажиллана
 
 
 SAVE_DIR = resolve_save_dir()  # хадгалах folder
@@ -3897,9 +3909,14 @@ def environment_report():  # компьютер тоглоомд бэлэн эс
     lines.append(f"font        : {path or 'system default'}")
     lines.append(f"Cyrillic    : {'OK' if cyrillic else 'MISSING - Монгол хичээл дөрвөлжин болно'}")
 
-    writable = SAVE_DIR == PROJECT_DIR  # project folder-д бичиж чадаж байна уу
+    if FROZEN:
+        where = "user folder (packaged build)"  # .exe нь өөрийн хажууд бичихгүй
+    elif SAVE_DIR == PROJECT_DIR:
+        where = "project folder"
+    else:
+        where = "user folder (project folder is not writable)"
     lines.append(f"save folder : {SAVE_DIR}")
-    lines.append(f"              {'project folder' if writable else 'user folder (project folder is read-only)'}")
+    lines.append(f"              {where}")
 
     # Аль хэдийн ажиллаж байгаа mixer-ийг хаавал өмнө үүсгэсэн Sound объектууд
     # хүчингүй болж тоглоом хатуу унана. Тиймээс ажиллаж байвал зөвхөн уншиж хардана.
