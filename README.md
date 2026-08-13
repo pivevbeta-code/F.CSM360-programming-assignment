@@ -106,15 +106,25 @@ hunting for keys.
 
 ## Download
 
-Windows, macOS and Linux builds are attached to each
+Standalone builds are attached to each
 [release](https://github.com/pivevbeta-code/neon-type-defender/releases) automatically, so a
 teacher can download and run the game without installing Python.
+
+| Your computer | File to download |
+| --- | --- |
+| Windows | `neon-type-defender-windows.exe` |
+| Mac, 2020 or newer (Apple M1/M2/M3…) | `neon-type-defender-macos-apple-silicon` |
+| Mac, older (Intel) | `neon-type-defender-macos-intel` |
+| Linux | `neon-type-defender-linux` |
+
+Not sure which Mac you have? Apple menu → *About This Mac*: if the chip line says "Apple", take the
+Apple Silicon file; if it says "Intel", take the Intel one.
 
 The binaries are **not code-signed**, so the operating system will warn about them the first time:
 
 - **Windows** — SmartScreen shows "Windows protected your PC". Click *More info* → *Run anyway*.
 - **macOS** — Gatekeeper refuses to open it. Right-click the file → *Open* → *Open*, or run
-  `xattr -d com.apple.quarantine neon-type-defender-macos` once in Terminal.
+  `xattr -d com.apple.quarantine neon-type-defender-macos-*` once in Terminal.
 - **Linux** — make it executable first: `chmod +x neon-type-defender-linux`.
 
 To run from source instead, see below.
@@ -287,8 +297,10 @@ MIT — see [LICENSE](LICENSE).
 - `ESC` нь тоглоомыг хаахгүй, зөвхөн түр зогсооно
 
 **Ажиллуулах:** Хамгийн хялбар нь [release](https://github.com/pivevbeta-code/neon-type-defender/releases)-ээс
-өөрийн системд тохирох файлыг татах (Python суулгах шаардлагагүй). Файл гарын үсэггүй тул анх
-нээхэд Windows "More info → Run anyway", macOS дээр баруун товч → *Open* гэж зөвшөөрөх хэрэгтэй.
+өөрийн системд тохирох файлыг татах (Python суулгах шаардлагагүй): Windows бол
+`...-windows.exe`, шинэ Mac (Apple M1/M2/M3) бол `...-macos-apple-silicon`, хуучин Mac бол
+`...-macos-intel`, Linux бол `...-linux`. Файл гарын үсэггүй тул анх нээхэд Windows
+"More info → Run anyway", macOS дээр баруун товч → *Open* гэж зөвшөөрөх хэрэгтэй.
 
 Эсвэл эх кодоос: Windows дээр `run_windows.bat` дээр давхар дарна. Mac дээр:
 
