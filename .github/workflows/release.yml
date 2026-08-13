@@ -18,14 +18,15 @@ jobs:
             data: "src/words_mn.txt;."
             artifact: dist/main.exe
             rename: neon-type-defender-windows.exe
-          # macos-latest is Apple Silicon; macos-13 is the last Intel runner, so
-          # both Mac generations get a binary they can actually execute.
+          # macos-latest is Apple Silicon; macos-15-intel is the last Intel image
+          # GitHub offers (retiring autumn 2027), so both Mac generations get a
+          # binary they can actually execute.
           - os: macos-latest
             name: neon-type-defender-macos-apple-silicon
             data: "src/words_mn.txt:."
             artifact: dist/main
             rename: neon-type-defender-macos-apple-silicon
-          - os: macos-13
+          - os: macos-15-intel
             name: neon-type-defender-macos-intel
             data: "src/words_mn.txt:."
             artifact: dist/main
