@@ -106,9 +106,9 @@ hunting for keys.
 
 ## Download
 
-Grab a ready-to-run build for your system from the
-[latest release](https://github.com/pivevbeta-code/neon-type-defender/releases/latest) — no Python
-installation needed. Windows, macOS and Linux builds are produced automatically for every release.
+Windows, macOS and Linux builds are attached to each
+[release](https://github.com/pivevbeta-code/neon-type-defender/releases) automatically, so a
+teacher can download and run the game without installing Python.
 
 To run from source instead, see below.
 
@@ -117,7 +117,7 @@ To run from source instead, see below.
 **macOS / Linux**
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/pivevbeta-code/neon-type-defender.git
 cd neon-type-defender
 python3 -m venv .venv
 source .venv/bin/activate
@@ -144,8 +144,15 @@ Mongolian lessons will display correctly.
 
 ```bash
 python -m pip install pyinstaller
+
+# macOS / Linux
 pyinstaller --onefile --windowed --add-data "src/words_mn.txt:." src/main.py
+
+# Windows (note the semicolon)
+pyinstaller --onefile --windowed --add-data "src/words_mn.txt;." src/main.py
 ```
+
+Releases are built this way automatically, so you normally do not need to run it yourself.
 
 ## Controls
 
@@ -182,9 +189,8 @@ scores are stored in `highscore.json`.
 - **Mongolian lessons need the OS keyboard set to Mongolian** (macOS: *Settings → Keyboard → Input
   Sources → Mongolian*; Windows: add the Mongolian language). If you forget, the game detects it
   and tells you which key to press instead of counting mistakes.
-- **Windows and Linux are covered by CI**, which runs the full suite and `--check` on real
-  runners, but the game has only been played by hand on macOS. Run `--check` on one machine before
-  deploying to a lab.
+- **Windows and Linux are exercised by CI** on real runners, but the game has only been *played*
+  by hand on macOS. Run `--check` on one machine before deploying to a lab.
 - **The game cannot verify which finger you actually use.** It shows and infers, but a determined
   learner can finish every lesson with one finger. The timing check above is a heuristic.
 - **The Mongolian word lists would benefit from a native speaker's review.** Short repetition
@@ -205,7 +211,8 @@ python tests/test_game.py --quick    # fast subset
 python tests/test_game.py --shots out/   # also write screenshots to out/
 ```
 
-CI runs it on Linux, macOS **and Windows** across Python 3.10 and 3.13 for every push.
+CI runs the suite and `--check` on Linux, macOS **and Windows** across Python 3.10 and 3.13 for
+every push; the badge at the top of this page reports the current result.
 
 It plays every lesson in both languages to completion, sweeps every practice mode and difficulty,
 and asserts the behaviour that matters for beginners: a wrong keyboard layout or a reflex space is
@@ -241,7 +248,7 @@ sounds and visual effects. Source comments are written in Mongolian.
 
 ## Contributing
 
-New languages, native-speaker review of the word lists, and testing on hardware we do not have are
+New languages, native-speaker review of the word lists, and testing on hardware I do not have are
 all genuinely useful — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
@@ -283,6 +290,7 @@ python src/main.py
 **Ангид тараахаас өмнө** `python src/main.py --check` ажиллуулж, `Cyrillic : OK` гэж гарахыг
 шалгаарай.
 
-**Анхаарах:** Монгол хичээлд компьютерын гарын хэл Монгол байх шаардлагатай. Тоглоомыг зөвхөн
-macOS дээр туршсан тул Windows дээр эхлээд шалгаарай. Монгол үгсийг багш хүнээр хянуулах нь
+**Анхаарах:** Монгол хичээлд компьютерын гарын хэл Монгол байх шаардлагатай. Windows, Linux дээр
+тестийг CI автоматаар ажиллуулдаг ч тоглоомыг гараар зөвхөн macOS дээр туршсан тул ангид
+тараахаасаа өмнө нэг компьютер дээр `--check` ажиллуулаарай. Монгол үгсийг багш хүнээр хянуулах нь
 зүйтэй. Хүүхдийн явц зөвхөн тухайн компьютер дээр хадгалагдаж, хаана ч илгээгддэггүй.

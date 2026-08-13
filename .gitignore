@@ -6,6 +6,7 @@ __pycache__/
 # Created automatically by the game after a play session.
 highscore.json
 progress.json
+environment_check.txt
 
 # Хуучин хувилбарын нөөц (шаардлагагүй бол устгаж болно).
 backup_v1_main.py

@@ -846,6 +846,13 @@ try:
 except Exception:
     failures.append("EXCEPTION:\n" + traceback.format_exc())
 
+# The notes below contain Cyrillic; Windows consoles default to cp1252 and would
+# raise UnicodeEncodeError while printing them.
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except (AttributeError, OSError, ValueError):
+    pass
+
 print("=== NOTES ===")
 for note in notes:
     print(" -", note)

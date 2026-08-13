@@ -3,6 +3,7 @@ REM Neon Type Defender - Windows дээр ажиллуулах
 REM Анх удаа ажиллуулахад virtual environment үүсгэж pygame суулгана.
 REM Дараа дарахад шууд тоглоом нээгдэнэ.
 
+chcp 65001 >nul
 cd /d "%~dp0"
 
 if not exist ".venv\Scripts\python.exe" (

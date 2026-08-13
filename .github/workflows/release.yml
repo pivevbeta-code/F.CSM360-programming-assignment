@@ -29,6 +29,7 @@ jobs:
             artifact: dist/main
             rename: neon-type-defender
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -48,8 +49,11 @@ jobs:
         shell: bash
         run: mv "${{ matrix.artifact }}" "${{ matrix.rename }}"
 
+      # A --windowed build has no console on Windows, so --check writes its
+      # report to a file instead of stdout. Either way it must exit cleanly.
       - name: Smoke-test the built binary
         shell: bash
+        timeout-minutes: 5
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy

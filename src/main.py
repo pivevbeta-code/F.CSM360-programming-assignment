@@ -3938,9 +3938,34 @@ def environment_report():  # компьютер тоглоомд бэлэн эс
     return "\n".join(lines)
 
 
+def print_report(text):  # шалгалтын тайланг аюулгүйгээр хэвлэнэ
+    # Windows-ийн console нь ихэвчлэн cp1252 кодчлолтой тул Кирилл текст хэвлэхэд
+    # UnicodeEncodeError өгдөг. Мөн PyInstaller-ийн --windowed build нь консольгүй
+    # тул sys.stdout нь None байна. Хоёр тохиолдолд ч тоглоом унах ёсгүй.
+    report_file = SAVE_DIR / "environment_check.txt"
+    try:
+        report_file.write_text(text + "\n", encoding="utf-8")  # үргэлж файлд үлдээнэ
+    except OSError:
+        report_file = None
+
+    if sys.stdout is None:
+        return report_file  # консольгүй build - зөвхөн файлд бичив
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Кирилл хэвлэх боломжтой болгоно
+    except (AttributeError, OSError, ValueError):
+        pass
+    try:
+        print(text)
+        if report_file:
+            print(f"\nSaved to: {report_file}")
+    except (OSError, ValueError, UnicodeError):
+        pass  # хэвлэж чадсангүй ч файл дээр байгаа
+    return report_file
+
+
 def main():  # entry point
     if "--check" in sys.argv:
-        print(environment_report())  # зөвхөн шалгаад гарна
+        print_report(environment_report())  # зөвхөн шалгаад гарна
         return
     TypingGame().run()  # тоглоом ажиллуулна
 
