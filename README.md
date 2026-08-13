@@ -110,6 +110,13 @@ Windows, macOS and Linux builds are attached to each
 [release](https://github.com/pivevbeta-code/neon-type-defender/releases) automatically, so a
 teacher can download and run the game without installing Python.
 
+The binaries are **not code-signed**, so the operating system will warn about them the first time:
+
+- **Windows** — SmartScreen shows "Windows protected your PC". Click *More info* → *Run anyway*.
+- **macOS** — Gatekeeper refuses to open it. Right-click the file → *Open* → *Open*, or run
+  `xattr -d com.apple.quarantine neon-type-defender-macos` once in Terminal.
+- **Linux** — make it executable first: `chmod +x neon-type-defender-linux`.
+
 To run from source instead, see below.
 
 ## Install and run
@@ -279,7 +286,11 @@ MIT — see [LICENSE](LICENSE).
 - 10 минут дасгалласны дараа амралт санал болгоно
 - `ESC` нь тоглоомыг хаахгүй, зөвхөн түр зогсооно
 
-**Ажиллуулах:** Windows дээр `run_windows.bat` дээр давхар дарна. Mac дээр:
+**Ажиллуулах:** Хамгийн хялбар нь [release](https://github.com/pivevbeta-code/neon-type-defender/releases)-ээс
+өөрийн системд тохирох файлыг татах (Python суулгах шаардлагагүй). Файл гарын үсэггүй тул анх
+нээхэд Windows "More info → Run anyway", macOS дээр баруун товч → *Open* гэж зөвшөөрөх хэрэгтэй.
+
+Эсвэл эх кодоос: Windows дээр `run_windows.bat` дээр давхар дарна. Mac дээр:
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate

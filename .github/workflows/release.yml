@@ -17,17 +17,17 @@ jobs:
             name: neon-type-defender-windows
             data: "src/words_mn.txt;."
             artifact: dist/main.exe
-            rename: neon-type-defender.exe
+            rename: neon-type-defender-windows.exe
           - os: macos-latest
             name: neon-type-defender-macos
             data: "src/words_mn.txt:."
             artifact: dist/main
-            rename: neon-type-defender
+            rename: neon-type-defender-macos
           - os: ubuntu-latest
             name: neon-type-defender-linux
             data: "src/words_mn.txt:."
             artifact: dist/main
-            rename: neon-type-defender
+            rename: neon-type-defender-linux
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
