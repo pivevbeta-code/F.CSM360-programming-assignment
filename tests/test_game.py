@@ -53,8 +53,8 @@ def shot(game, name):
         pygame.image.save(game.screen, os.path.join(SHOTS, name + ".png"))
 
 
-def press(game, unicode_char="", key=0):
-    event = pygame.event.Event(pygame.KEYDOWN, key=key, unicode=unicode_char, mod=0)
+def press(game, unicode_char="", key=0, mod=0):
+    event = pygame.event.Event(pygame.KEYDOWN, key=key, unicode=unicode_char, mod=mod)
     pygame.event.post(event)
     game.handle_events()
 
@@ -194,8 +194,109 @@ def check_lesson_data():
                         )
 
 
+def check_ui_text_parity():
+    """Both languages must define exactly the same set of UI keys.
+
+    CONTRIBUTING.md promises this to anyone adding a language, so it has to be
+    enforced here rather than left to review.
+    """
+    languages = sorted(main.UI_TEXT)
+    reference = languages[0]
+    reference_keys = set(main.UI_TEXT[reference])
+    for language in languages[1:]:
+        keys = set(main.UI_TEXT[language])
+        for missing in sorted(reference_keys - keys):
+            failures.append(f"UI_TEXT['{language}'] is missing key '{missing}'")
+        for extra in sorted(keys - reference_keys):
+            failures.append(f"UI_TEXT['{language}'] has key '{extra}' that '{reference}' lacks")
+    for language in languages:
+        for key, value in main.UI_TEXT[language].items():
+            if not isinstance(value, str) or not value.strip():
+                failures.append(f"UI_TEXT['{language}']['{key}'] is empty")
+    notes.append(f"UI_TEXT: {len(reference_keys)} keys x {len(languages)} languages")
+
+
+def check_caps_lock():
+    """Caps Lock must not turn a correct keypress into a mistake."""
+    for language in ("en", "mn"):
+        game = main.TypingGame()
+        game.select_profile(0)
+        game.select_language(language)
+        game.training_index = 0
+        game.start_game(language)
+        game.state = "playing"
+        for _ in range(400):
+            game.update(1 / 60)
+            if game.words:
+                break
+        if not game.words:
+            failures.append(f"caps lock check ({language}): no word spawned")
+            continue
+        target = game.words[0].remaining
+        for ch in target:
+            key = ord(ch.lower()) if ch.isascii() else 0
+            press(game, ch.upper(), key, pygame.KMOD_CAPS)
+        if game.score.mistakes:
+            failures.append(
+                f"caps lock ({language}): typing '{target}' with Caps Lock on "
+                f"scored {game.score.mistakes} mistakes, expected 0"
+            )
+        if game.score.correct != len(target):
+            failures.append(
+                f"caps lock ({language}): {game.score.correct}/{len(target)} letters accepted"
+            )
+        if not game.caps_warning:
+            failures.append(f"caps lock ({language}): no warning shown to the learner")
+        notes.append(
+            f"caps lock ({language}): '{target}' typed with Caps Lock on -> "
+            f"{game.score.correct} correct, {game.score.mistakes} mistakes, warning shown"
+        )
+
+
+def check_profile_language():
+    """Each student keeps their own language, and it survives a reload."""
+    game = main.TypingGame()
+    game.select_profile(0)
+    game.select_language("mn")
+    game.select_profile(1)
+    game.select_language("en")
+    game.persist_progress()
+
+    reloaded = main.TypingGame()
+    reloaded.select_profile(0)
+    if reloaded.language != "mn":
+        failures.append(f"student 1 should reopen in Mongolian, got {reloaded.language}")
+    reloaded.select_profile(1)
+    if reloaded.language != "en":
+        failures.append(f"student 2 should reopen in English, got {reloaded.language}")
+
+    # The profile screen must expose the choice before a name is picked.
+    if len(reloaded.profile_language_rects()) != 2:
+        failures.append("profile screen should offer both languages")
+    notes.append("each student reopens in their own language, chosen on the profile screen")
+
+
+def check_profile_key_stats_isolated():
+    """Switching student must not carry the previous child's mistakes over."""
+    game = main.TypingGame()
+    game.select_profile(0)
+    game.score.key_misses = {"j": 12}
+    game.score.key_hits = {"f": 3}
+    game.select_profile(1)
+    if game.score.key_misses or game.score.key_hits:
+        failures.append(
+            f"switching student kept session key stats: "
+            f"hits={game.score.key_hits} misses={game.score.key_misses}"
+        )
+    notes.append("switching student clears the previous child's session key stats")
+
+
 def main_test():
     check_lesson_data()
+    check_ui_text_parity()
+    check_caps_lock()
+    check_profile_language()
+    check_profile_key_stats_isolated()
 
     game = main.TypingGame()
     notes.append(f"sound enabled={game.sound.enabled}")

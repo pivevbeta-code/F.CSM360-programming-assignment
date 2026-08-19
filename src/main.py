@@ -477,6 +477,9 @@ UI_TEXT = {  # тоглогчид харагдах бүх text
         "times_one": "time",
         "repeat_advice": "Repeat this lesson {count} times so it really sticks",
         "layout_safe": "Do not worry - these presses are not counted as mistakes",
+        "caps_title": "CAPS LOCK IS ON",
+        "caps_hint": "Press Caps Lock once to turn it off",
+        "caps_safe": "Your presses still count - nothing is marked wrong",
         "great_job": "GREAT JOB!",
         "almost_there": "ALMOST THERE",
         "practice_next": "Practice next",
@@ -652,6 +655,9 @@ UI_TEXT = {  # тоглогчид харагдах бүх text
         "times_one": "удаа",
         "repeat_advice": "{count} дахин давтвал сайн тогтоно",
         "layout_safe": "Санаа зоволтгүй - эдгээр даралтыг алдаа гэж тооцохгүй",
+        "caps_title": "CAPS LOCK АСААЛТТАЙ БАЙНА",
+        "caps_hint": "Caps Lock товчийг нэг дарж унтраа",
+        "caps_safe": "Даралт чинь зөв тоологдож байгаа - алдаа болоогүй",
         "great_job": "БАЯР ХҮРГЭЕ!",
         "almost_there": "БАГА ЗЭРЭГ ДУТЛАА",
         "practice_next": "Дараа дасгаллах",
@@ -1081,7 +1087,9 @@ def sanitize_progress(saved):  # нэг сурагчийн progress-ийг шү�
 
 
 def empty_profiles():  # хоосон 12 сурагчийн байр
-    return [{"name": "", "data": default_progress()} for _ in range(PROFILE_COUNT)]
+    # "lang" нь сурагч сүүлд сонгосон хэл. Нэг компьютер дээр монгол, англи
+    # хоёр сурагч ээлжлэн тоглоход бие биенийхээ хэлийг дарж бичихгүй.
+    return [{"name": "", "lang": None, "data": default_progress()} for _ in range(PROFILE_COUNT)]
 
 
 def load_profiles():  # бүх сурагчийн progress-ийг уншина
@@ -1108,6 +1116,8 @@ def load_profiles():  # бүх сурагчийн progress-ийг уншина
             continue
         name = entry.get("name", "")
         profiles[index]["name"] = name[:NAME_MAX_LENGTH] if isinstance(name, str) else ""
+        lang = entry.get("lang")
+        profiles[index]["lang"] = lang if lang in TRAINING_LESSONS else None  # танигдахгүй хэлийг хаяна
         profiles[index]["data"] = sanitize_progress(entry.get("data", {}))
     try:
         last = int(saved.get("last", 0))
@@ -1120,7 +1130,10 @@ def save_profiles(profiles, last=0):  # бүх сурагчийн progress-ий�
     payload = {
         "version": PROGRESS_VERSION,
         "last": last,
-        "profiles": [{"name": entry["name"], "data": entry["data"]} for entry in profiles],
+        "profiles": [
+            {"name": entry["name"], "lang": entry.get("lang"), "data": entry["data"]}
+            for entry in profiles
+        ],
     }
     try:
         with PROGRESS_FILE.open("w", encoding="utf-8") as file:
@@ -1208,6 +1221,15 @@ def clamp(value, low, high):  # утга хязгаарлана
 
 def is_cyrillic(letter):  # Кирилл үсэг эсэх
     return "Ѐ" <= letter <= "ӿ"  # Кирилл Unicode блок (ө, ү багтана)
+
+
+def caps_lock_active(event):  # Caps Lock асаалттай эсэх
+    # Caps Lock нь үсгийн том/жижигийг эргүүлдэг тул сурагч зөв товч дарсан ч
+    # хичээл нь алдаа гэж тоолж эхэлдэг байсан. Үүнийг мэдэрч засах хэрэгтэй.
+    mods = getattr(event, "mod", None)
+    if mods is None:
+        mods = pygame.key.get_mods()  # event дээр байхгүй бол одоогийн төлвийг уншина
+    return bool(mods & pygame.KMOD_CAPS)
 
 
 def wrong_keyboard_layout(letter, language):  # системийн гарын хэл буруу байна уу
@@ -1794,6 +1816,7 @@ class TypingGame:  # үндсэн game class
         self.space_flash = 0.0  # reflex зай дарахад space bar анивчих timer
         self.space_notes = 0  # зайн тайлбарыг хэдэн удаа харуулсан
         self.layout_warning = False  # гарын хэл буруу байгаа эсэх
+        self.caps_warning = False  # Caps Lock асаалттай эсэх
         self.wrong_layout_streak = 0  # дараалсан буруу хэлний товч
         self.last_key_time = None  # сүүлийн цохилтын хугацаа
         self.last_hand = None  # сүүлийн цохилтыг аль гараар дарсан
@@ -1814,6 +1837,9 @@ class TypingGame:  # үндсэн game class
 
         self.profiles, self.profile_index = load_profiles()  # сурагч бүрийн явц
         self.progress = self.profiles[self.profile_index]["data"]  # идэвхтэй сурагчийн явц
+        remembered = self.profiles[self.profile_index].get("lang")
+        if remembered in TRAINING_LESSONS:
+            self.language = remembered  # сүүлд тоглосон сурагчийн хэлээр нээгдэнэ
         self.rename_buffer = ""  # нэр солиход бичиж буй текст
         self.training_lesson_index = 0  # current lesson index
         self.training_passed = False  # lesson босго давсан эсэх
@@ -1884,6 +1910,15 @@ class TypingGame:  # үндсэн game class
         self.profile_index = index  # идэвхтэй сурагч
         self.progress = self.profiles[index]["data"]  # түүний явц
         self.boost_lesson = None  # сул товчны дасгалыг дахин үүсгэнэ
+        # Өмнөх сурагчийн session статистик үлдвэл дараагийн хүүхдийн сул товчны
+        # дасгал түүний алдаанаас үүсэх тул энд цэвэрлэнэ.
+        self.score.key_hits = {}
+        self.score.key_misses = {}
+        saved_language = self.profiles[index].get("lang")
+        if saved_language in TRAINING_LESSONS:
+            self.select_language(saved_language)  # сурагч сүүлд сонгосон хэлээрээ үргэлжилнэ
+        else:
+            self.profiles[index]["lang"] = self.language  # шинэ сурагчид одоогийн хэлийг онооно
         self.score.highscore = load_highscore()  # high score нийтийнх хэвээр
         self.sync_training_lesson()  # нээгдсэн хичээлийг тааруулна
         self.persist_progress()  # сүүлд тоглосон сурагчийг тэмдэглэнэ
@@ -1913,6 +1948,8 @@ class TypingGame:  # үндсэн game class
 
     def select_language(self, language):  # menu-ийн хэл сонгоно
         self.language = language  # current хэл
+        if 0 <= self.profile_index < len(self.profiles):
+            self.profiles[self.profile_index]["lang"] = language  # сурагчийн сонголтыг санана
         self.menu_index = 0 if language == "en" else 1  # button highlight
         pygame.display.set_caption(self.ui("window_title"))  # window title солино
         self.sync_training_lesson()  # тухайн хэлний progress авна
@@ -1963,6 +2000,7 @@ class TypingGame:  # үндсэн game class
         self.space_flash = 0.0  # space effect reset
         self.space_notes = 0  # шинэ дасгал дээр зайн тайлбарыг дахин харуулна
         self.layout_warning = False  # layout анхааруулга reset
+        self.caps_warning = False  # Caps Lock анхааруулга reset
         self.wrong_layout_streak = 0  # дараалал reset
         self.last_key_time = None  # цохилтын хугацааны хэмжилт reset
         self.last_hand = None  # гарын дараалал reset
@@ -2444,6 +2482,17 @@ class TypingGame:  # үндсэн game class
             for index in range(PROFILE_COUNT)
         ]
 
+    # Хэлний товчийг үргэлж тухайн хэлээрээ бичнэ: англи дэлгэц дээр "Mongolian"
+    # гэж бичвэл уншиж сураагүй монгол хүүхэд өөрийн хэлээ таних боломжгүй.
+    LANGUAGE_ENDONYM = {"en": "English", "mn": "Монгол"}
+
+    def profile_language_rects(self):  # сурагч сонгох дэлгэц дээрх хэлний товчнууд
+        # Монгол хүүхэд эхний дэлгэцээ англиар харах ёсгүй тул хэлийг энд сонгоно.
+        return [
+            (pygame.Rect(WIDTH // 2 - 168, 186, 160, 34), "en"),
+            (pygame.Rect(WIDTH // 2 + 8, 186, 160, 34), "mn"),
+        ]
+
     def profile_bar_rects(self):  # цэсний дээд талын сурагчийн товчнууд
         return [
             (pygame.Rect(WIDTH - 316, 12, 150, 26), "profile_switch", self.ui("change_student")),
@@ -2623,7 +2672,17 @@ class TypingGame:  # үндсэн game class
             self.state = "paused"  # санамсаргүй гарахгүйн тулд ESC нь зогсоох болов
             return
 
-        letter = event.unicode if self.uses_exact_text() else event.unicode.casefold()  # unicode үсэг
+        letter = event.unicode  # unicode үсэг
+        if len(letter) == 1 and letter.isalpha():
+            if caps_lock_active(event):
+                # Сурагч зөв товчийг дарсан - Caps Lock л том/жижигийг эргүүлсэн.
+                # Буцааж эргүүлээд алдаа гэж тоолохгүй, зөвхөн сануулна.
+                letter = letter.lower() if letter.isupper() else letter.upper()
+                self.caps_warning = True
+            else:
+                self.caps_warning = False  # унтраамагц анхааруулга алга болно
+        if not self.uses_exact_text():
+            letter = letter.casefold()  # том/жижиг ялгахгүй горим
         allowed_marks = " .,!?;:-"  # sentence punctuation
         if len(letter) != 1:
             return
@@ -2792,6 +2851,10 @@ class TypingGame:  # үндсэн game class
 
             # Mouse click-ийг тухайн state-д тохирох handler руу салгаж өгнө.
             if self.state == "profile" and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                for rect, language in self.profile_language_rects():
+                    if rect.collidepoint(event.pos):
+                        self.select_language(language)  # хэлээ эхлээд сонгоно
+                        break
                 for rect, index in self.profile_button_rects():
                     if rect.collidepoint(event.pos):
                         self.select_profile(index)  # сурагчаа сонголоо
@@ -2822,7 +2885,11 @@ class TypingGame:  # үндсэн game class
 
             # Keyboard input-ийг current state-ээр нь тус тусад нь боловсруулна.
             if self.state == "profile":
-                if event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                if event.key in (pygame.K_1, pygame.K_KP1):
+                    self.select_language("en")  # 1 = English
+                elif event.key in (pygame.K_2, pygame.K_KP2):
+                    self.select_language("mn")  # 2 = Монгол
+                elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
                     self.select_profile(self.profile_index)  # тэмдэглэгдсэн сурагчаар үргэлжилнэ
                 elif event.key == pygame.K_LEFT:
                     self.profile_index = (self.profile_index - 1) % PROFILE_COUNT
@@ -3224,7 +3291,20 @@ class TypingGame:  # үндсэн game class
         title = self.cache.render(self.font_big, self.ui("who_are_you"), CYAN)
         self.screen.blit(title, title.get_rect(center=(WIDTH // 2, 120)))
         hint = self.cache.render(self.font_small, self.ui("profile_hint"), MUTED)
-        self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, 176)))
+        self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, 160)))
+
+        # Хэлний сонголтыг нэр сонгохоос ӨМНӨ харуулна.
+        for rect, language in self.profile_language_rects():
+            chosen = self.language == language  # одоо сонгогдсон хэл
+            hovered = rect.collidepoint(mouse)
+            pygame.draw.rect(self.screen, (18, 62, 78) if chosen else (14, 24, 38), rect, border_radius=8)
+            pygame.draw.rect(self.screen, GREEN if chosen else (CYAN if hovered else MUTED),
+                             rect, 2 if chosen or hovered else 1, border_radius=8)
+            number = "1" if language == "en" else "2"
+            label = self.cache.render(self.font_small,
+                                      f"{number}  {self.LANGUAGE_ENDONYM[language]}",
+                                      WHITE if chosen else MUTED)
+            self.screen.blit(label, label.get_rect(center=rect.center))
 
         for rect, index in self.profile_button_rects():
             hovered = rect.collidepoint(mouse)  # mouse дээр байгаа эсэх
@@ -3662,6 +3742,8 @@ class TypingGame:  # үндсэн game class
         self.draw_coach_message()  # typing feedback
         if self.layout_warning:
             self.draw_layout_warning()  # гарын хэл буруу байгааг том харуулна
+        elif self.caps_warning:
+            self.draw_caps_warning()  # Caps Lock асаалттай байгааг харуулна
 
         if self.level_message > 0:
             if self.is_training_mode():
@@ -3693,6 +3775,19 @@ class TypingGame:  # үндсэн game class
         self.screen.blit(shortcut, shortcut.get_rect(center=(box.centerx, box.y + 98)))
         safe = self.cache.render(self.font_tiny, self.ui("layout_safe"), GREEN)
         self.screen.blit(safe, safe.get_rect(center=(box.centerx, box.y + 128)))
+
+    def draw_caps_warning(self):  # Caps Lock асаалттай байгаа анхааруулга
+        # Гарын хэлний анхааруулгатай ижил зарчим: буруу нь сурагч биш, компьютер.
+        box = pygame.Rect(WIDTH // 2 - 280, 150, 560, 110)
+        pygame.draw.rect(self.screen, (36, 30, 14), box, border_radius=10)  # анхааруулгын дэвсгэр
+        pygame.draw.rect(self.screen, YELLOW, box, 3, border_radius=10)  # хүрээ
+
+        title = self.cache.render(self.font_mid, self.ui("caps_title"), YELLOW)
+        self.screen.blit(title, title.get_rect(center=(box.centerx, box.y + 30)))
+        hint = self.cache.render(self.font_small, self.ui("caps_hint"), WHITE)
+        self.screen.blit(hint, hint.get_rect(center=(box.centerx, box.y + 66)))
+        safe = self.cache.render(self.font_tiny, self.ui("caps_safe"), GREEN)
+        self.screen.blit(safe, safe.get_rect(center=(box.centerx, box.y + 94)))
 
     def draw_countdown(self):  # тоглолтын өмнөх 3-2-1 дэлгэц
         # Доод keyboard болон гарын зургийг бүдгэрүүлэхгүй - сурагч хуруугаа байрлуулж байна.
