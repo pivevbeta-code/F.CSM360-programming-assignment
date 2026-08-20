@@ -222,7 +222,7 @@ def check_caps_lock():
         game = main.TypingGame()
         game.select_profile(0)
         game.select_language(language)
-        game.training_index = 0
+        game.training_lesson_index = 0
         game.start_game(language)
         game.state = "playing"
         for _ in range(400):
@@ -251,6 +251,103 @@ def check_caps_lock():
             f"caps lock ({language}): '{target}' typed with Caps Lock on -> "
             f"{game.score.correct} correct, {game.score.mistakes} mistakes, warning shown"
         )
+
+
+def check_caps_lock_without_os_flag():
+    """The fix must not depend on the OS reporting Caps Lock.
+
+    A remapped keyboard, a platform that does not set KMOD_CAPS, or a child
+    holding Shift all produce an uppercase character with no Caps Lock flag.
+    Lessons 1-11 contain no capitals, so case must simply not matter there.
+    """
+    for language in ("en", "mn"):
+        game = main.TypingGame()
+        game.select_profile(0)
+        game.select_language(language)
+        game.training_lesson_index = 0
+        game.start_game(language)
+        game.state = "playing"
+        for _ in range(400):
+            game.update(1 / 60)
+            if game.words:
+                break
+        if not game.words:
+            failures.append(f"caps (no flag, {language}): no word spawned")
+            continue
+        if game.needs_exact_case():
+            failures.append(
+                f"caps (no flag, {language}): lesson 1 should not require exact case"
+            )
+        target = game.words[0].remaining
+        for ch in target:
+            key = ord(ch.lower()) if ch.isascii() else 0
+            press(game, ch.upper(), key, 0)  # mod=0: OS reports nothing
+        if game.score.mistakes or game.score.correct != len(target):
+            failures.append(
+                f"caps (no flag, {language}): '{target}' typed uppercase gave "
+                f"{game.score.correct} correct / {game.score.mistakes} mistakes"
+            )
+        else:
+            notes.append(
+                f"caps lock ({language}): uppercase accepted even with no OS flag"
+            )
+
+
+def check_capitals_lesson_still_strict():
+    """Lesson 12 teaches Shift, so there case must still be enforced."""
+    for language in ("en", "mn"):
+        game = main.TypingGame()
+        game.select_profile(0)
+        game.select_language(language)
+        lessons = main.TRAINING_LESSONS[language]
+        game.progress[language]["unlocked"] = len(lessons)
+        game.training_lesson_index = len(lessons) - 1
+        game.start_game(language)
+        if not game.needs_exact_case():
+            failures.append(
+                f"{language} L{len(lessons)} teaches capitals but does not require exact case"
+            )
+        else:
+            notes.append(f"{language} L{len(lessons)}: capitals still require Shift")
+
+
+def check_key_stats_cleared_after_merge():
+    """Merging session stats must empty the counters, so nothing double-counts."""
+    game = main.TypingGame()
+    game.select_profile(0)
+    game.select_language("en")
+    game.score.key_hits = {"f": 4}
+    game.score.key_misses = {"j": 2}
+    game.merge_key_stats()
+    if game.score.key_hits or game.score.key_misses:
+        failures.append("merge_key_stats left session counters in place")
+    game.merge_key_stats()  # a second merge must be a no-op
+    stored = game.progress["en"]["keys"]
+    if stored.get("f", {}).get("hits") != 4 or stored.get("j", {}).get("misses") != 2:
+        failures.append(f"merging twice double-counted: {stored}")
+    else:
+        notes.append("merging session stats twice does not double-count")
+
+
+def check_language_detection():
+    """A Mongolian system should open in Mongolian."""
+    saved = {name: os.environ.get(name) for name in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE")}
+    try:
+        for name in saved:
+            os.environ.pop(name, None)
+        os.environ["LANG"] = "mn_MN.UTF-8"
+        if main.detect_language() != "mn":
+            failures.append("a mn_MN system should default to Mongolian")
+        os.environ["LANG"] = "en_US.UTF-8"
+        if main.detect_language() != "en":
+            failures.append("an en_US system should default to English")
+        notes.append("startup language follows the OS locale, overridable on the profile screen")
+    finally:
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 def check_profile_language():
@@ -295,6 +392,10 @@ def main_test():
     check_lesson_data()
     check_ui_text_parity()
     check_caps_lock()
+    check_caps_lock_without_os_flag()
+    check_capitals_lesson_still_strict()
+    check_key_stats_cleared_after_merge()
+    check_language_detection()
     check_profile_language()
     check_profile_key_stats_isolated()
 
@@ -604,10 +705,11 @@ def main_test():
             forced_misses += 1
         type_char(game, ch)
         game.update(1 / 60)
-    if game.score.key_misses.get("j", 0) < 10:
-        failures.append(f"per-key misses not recorded: {game.score.key_misses}")
-    if game.score.key_hits.get("f", 0) < 1:
-        failures.append(f"per-key hits not recorded: {game.score.key_hits}")
+    merged = game.key_stats()  # session тоолуур finish дээр profile руу нийлдэг
+    if merged.get("j", {}).get("misses", 0) < 10:
+        failures.append(f"per-key misses not recorded: {merged.get('j')}")
+    if merged.get("f", {}).get("hits", 0) < 1:
+        failures.append(f"per-key hits not recorded: {merged.get('f')}")
     weak = game.weak_keys(4)
     if "j" not in weak:
         failures.append(f"weak key detection missed 'j': {weak} from {game.key_stats()}")

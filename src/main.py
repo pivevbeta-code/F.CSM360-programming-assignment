@@ -1223,6 +1223,24 @@ def is_cyrillic(letter):  # Кирилл үсэг эсэх
     return "Ѐ" <= letter <= "ӿ"  # Кирилл Unicode блок (ө, ү багтана)
 
 
+def detect_language():  # системийн хэлээр анхны сонголтыг таамаглана
+    # Монгол хэлтэй компьютер дээр хүүхэд англи дэлгэц харах шаардлагагүй.
+    # Таамаглал бүрэн биш тул профайл дэлгэц дээр хэлээ солих боломж үлдэнэ.
+    tags = [os.environ.get(name, "") for name in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE")]
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            import locale as locale_module
+            language_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+            tags.append(locale_module.windows_locale.get(language_id, ""))
+        except Exception:  # ctypes байхгүй / хориотой байсан ч тоглоом зогсохгүй
+            pass
+    for tag in tags:
+        if tag and tag.lower().startswith("mn"):
+            return "mn"
+    return "en"
+
+
 def caps_lock_active(event):  # Caps Lock асаалттай эсэх
     # Caps Lock нь үсгийн том/жижигийг эргүүлдэг тул сурагч зөв товч дарсан ч
     # хичээл нь алдаа гэж тоолж эхэлдэг байсан. Үүнийг мэдэрч засах хэрэгтэй.
@@ -1817,6 +1835,7 @@ class TypingGame:  # үндсэн game class
         self.space_notes = 0  # зайн тайлбарыг хэдэн удаа харуулсан
         self.layout_warning = False  # гарын хэл буруу байгаа эсэх
         self.caps_warning = False  # Caps Lock асаалттай эсэх
+        self.exact_case = False  # тухайн дасгал том үсэг заадаг эсэх
         self.wrong_layout_streak = 0  # дараалсан буруу хэлний товч
         self.last_key_time = None  # сүүлийн цохилтын хугацаа
         self.last_hand = None  # сүүлийн цохилтыг аль гараар дарсан
@@ -1829,7 +1848,7 @@ class TypingGame:  # үндсэн game class
         self.state = "profile"  # эхлээд хэн тоглохоо сонгоно
         self.menu_index = 0  # language index
         self.difficulty = "normal"  # default difficulty
-        self.language = "en"  # эхний хэлний сонголтыг English гэж тавьсан
+        self.language = detect_language()  # системийн хэлээр тааруулна, дараа нь хүн сонгоно
         self.practice_mode = "training"  # training, words эсвэл sentences
         self.word_bank = WordBank(ENGLISH_WORDS)  # default үгс
         self.score = ScoreKeeper()  # score object
@@ -1972,6 +1991,8 @@ class TypingGame:  # үндсэн game class
             words = ENGLISH_WORDS if self.language == "en" else load_mongolian_words()  # үгийн сан
             word_bank_sentence = False
             lives = self.difficulty_setting()["lives"]
+        # Тухайн дасгалын текст өөрөө том үсэг агуулж байвал л ялгана.
+        self.exact_case = any(any(ch.isupper() for ch in str(item)) for item in words)
         self.word_bank = WordBank(words, word_bank_sentence)  # word bank
         self.score.reset(lives)  # score reset
         if self.is_training_mode():
@@ -2141,8 +2162,15 @@ class TypingGame:  # үндсэн game class
     def training_goal(self):  # current lesson-ийн target goal
         return self.current_training_lesson()["goal"]
 
-    def uses_exact_text(self):  # том үсэг, тэмдэг ялгах эсэх
+    def uses_exact_text(self):  # цэг таслалыг зөвшөөрөх эсэх
         return self.is_sentence_mode() or self.is_training_mode()
+
+    def needs_exact_case(self):  # том/жижиг үсгийг ялгах эсэх
+        # Зөвхөн том үсэг ЗААДАГ хичээл дээр л том/жижигийг ялгана (одоогоор 12
+        # дугаар хичээл ба өгүүлбэрүүд). 1-11 хичээлийн дасгал бүхэлдээ жижиг
+        # үсэг тул тэнд ялгах шаардлага байхгүй - ялгаснаар Caps Lock асаалттай
+        # хүүхэд зөв товч дарж байж 0% авдаг байсан.
+        return self.uses_exact_text() and self.exact_case
 
     def uses_centered_text(self):  # нэг мөрөөр төвд унах mode
         return self.is_sentence_mode() or self.is_training_mode()
@@ -2368,6 +2396,10 @@ class TypingGame:  # үндсэн game class
         for key, count in self.score.key_misses.items():
             entry = stats.setdefault(key, {"hits": 0, "misses": 0})
             entry["misses"] = entry.get("misses", 0) + count
+        # Нийлүүлсний дараа session тоолуурыг тэглэнэ: дахин нийлүүлбэл давхардах
+        # ба сурагч солиход өмнөх хүүхдийн алдаа дагаж гарах эрсдэлийг үндсээр таслана.
+        self.score.key_hits = {}
+        self.score.key_misses = {}
         self.boost_lesson = None  # шинэ статистикаар дахин үүсгэнэ
         self.persist_progress()  # JSON шинэчилнэ
 
@@ -2588,7 +2620,7 @@ class TypingGame:  # үндсэн game class
         # Эхний үсгээр таарсан үгсээс хамгийн доорхыг онилно.
         matches = [
             word for word in self.words
-            if word.first_letter_matches(letter, self.uses_exact_text())
+            if word.first_letter_matches(letter, self.needs_exact_case())
         ]  # таарах үгс
         if not matches:
             return None
@@ -2681,7 +2713,7 @@ class TypingGame:  # үндсэн game class
                 self.caps_warning = True
             else:
                 self.caps_warning = False  # унтраамагц анхааруулга алга болно
-        if not self.uses_exact_text():
+        if not self.needs_exact_case():
             letter = letter.casefold()  # том/жижиг ялгахгүй горим
         allowed_marks = " .,!?;:-"  # sentence punctuation
         if len(letter) != 1:
@@ -2712,7 +2744,7 @@ class TypingGame:  # үндсэн game class
         expected_letter = letter  # default key
         if self.target and self.target.remaining:
             expected_letter = self.target.remaining[0]  # бичих ёстой key
-        if not self.target or not self.target.type_letter(letter, self.uses_exact_text()):
+        if not self.target or not self.target.type_letter(letter, self.needs_exact_case()):
             self.score.add_mistake()  # алдаа нэмнэ
             self.sound.play("miss")  # зөөлөн анхааруулах дуу
             self.score.add_finger_mistake(expected_letter, self.language)  # finger area
