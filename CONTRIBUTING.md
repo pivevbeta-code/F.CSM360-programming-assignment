@@ -35,6 +35,10 @@ green run.
 3. A finger map so every letter resolves to a finger (see `MN_KEY_TO_FINGER` for the pattern).
 4. A 12-lesson course in `TRAINING_LESSONS` that introduces about two keys per lesson.
 
+After changing any of those, run `python tools/export_curriculum.py` to refresh
+`data/curriculum.json`. That file mirrors the curriculum for front-ends that cannot import
+pygame; the tests fail if it drifts from `src/main.py`.
+
 The tests check that every lesson item is typeable on that layout, that every character maps to a
 finger, and that no drill uses a key the course has not introduced yet. Please have a native
 speaker check any word lists.

@@ -15,6 +15,7 @@ Runs headless (SDL dummy drivers) so it needs no display or sound card.
 
 Exits 0 when everything passes, 1 otherwise.
 """
+import json
 import os
 import sys
 import tempfile
@@ -388,8 +389,45 @@ def check_profile_key_stats_isolated():
     notes.append("switching student clears the previous child's session key stats")
 
 
+def check_curriculum_export():
+    """data/curriculum.json must still match the lessons in src/main.py.
+
+    The JSON is a mirror for other front-ends, so a lesson edit that forgets to
+    re-run tools/export_curriculum.py has to fail here rather than ship a stale
+    copy.
+    """
+    exported = ROOT / "data" / "curriculum.json"
+    if not exported.exists():
+        failures.append("data/curriculum.json is missing - run tools/export_curriculum.py")
+        return
+    sys.path.insert(0, str(ROOT / "tools"))
+    try:
+        import export_curriculum
+    except ImportError as error:
+        failures.append(f"cannot import the curriculum exporter: {error}")
+        return
+    expected = export_curriculum.serialise(export_curriculum.build())
+    if exported.read_text(encoding="utf-8") != expected:
+        failures.append(
+            "data/curriculum.json is out of date - run tools/export_curriculum.py"
+        )
+        return
+    data = json.loads(expected)
+    for language, lessons in main.TRAINING_LESSONS.items():
+        if len(data["lessons"][language]) != len(lessons):
+            failures.append(f"exported {language} lesson count does not match main.py")
+        for exported_lesson, lesson in zip(data["lessons"][language], lessons):
+            if exported_lesson["items"] != list(lesson["items"]):
+                failures.append(f"exported {language} {lesson['id']} items differ from main.py")
+    notes.append(
+        f"curriculum.json in sync: {sum(len(v) for v in data['lessons'].values())} lessons, "
+        f"{len(data['ui_text']['mn'])} UI strings per language"
+    )
+
+
 def main_test():
     check_lesson_data()
+    check_curriculum_export()
     check_ui_text_parity()
     check_caps_lock()
     check_caps_lock_without_os_flag()
