@@ -1,6 +1,6 @@
 # Neon Type Defender - a touch typing tutor for absolute beginners.
 #
-# Guided training teaches the keyboard two keys at a time, in English or Mongolian
+# Guided training teaches the keyboard a few keys at a time, in English or Mongolian
 # Cyrillic, with an on-screen keyboard and hand diagrams so learners never need to
 # look down at their hands. A free-play challenge mode is unlocked alongside it.
 #
@@ -18,6 +18,13 @@ import sys  # program exit болон OS шалгахад
 from pathlib import Path  # file path-д ашиглана
 
 import pygame  # game window library
+
+from curriculum import (
+    DRILL_GOAL_FIRST, DRILL_GOAL_LATER, ENGLISH_WORDS, MONGOLIAN_FALLBACK,
+    RECOMMENDED_RUNS, SENTENCE_BANKS, SENTENCE_GOAL, TRAINING_LESSONS,
+    TRAINING_PASS_ACCURACY, apply_practice_volume, lesson_pass_accuracy, training_stars,
+)
+from ui_text import FINGER_TEXT_KEYS, POSTURE_TIPS, PRAISE_MESSAGES, UI_TEXT
 
 
 # *==================== ТОГЛООМЫН ҮНДСЭН ТОХИРГОО ====================*
@@ -51,13 +58,12 @@ BOOST_LESSON_ID = "boost"  # сул товчны дасгалын id
 BOOST_GOAL = 16  # сул товчны дасгалын target тоо
 BREAK_SECONDS = 600  # 10 минут дасгалласны дараа амралт санал болгоно
 
-# Хоёр гараар бичиж байгаа эсэхийг цохилтын хугацаагаар шалгах хязгаарууд.
-# Зөв бичдэг хүн гар сольж дарахдаа (жишээ нь F -> J) нэг гараар дарахаас
-# мэдэгдэхүйц хурдан байдаг. Нэг хуруугаар "хайж" дардаг хүнд энэ зөрүү гарахгүй.
+# Гар солих товчнуудын цохилтын хэмнэлийг харьцуулах хязгаарууд.
+# Энэ нь ашигласан гар, хурууг мэдэхгүй; зөвхөн хугацааны ялгааг харуулна.
 HAND_SAMPLE_MIN = 8  # дүгнэлт гаргахад хэрэгтэй хамгийн бага sample
 HAND_INTERVAL_MAX = 2000  # 2 секундээс их зогсолтыг тооцохгүй (бодож байсан)
 HAND_INTERVAL_MIN = 20  # хэт жижиг зөрүүг тооцохгүй
-HAND_SPEED_RATIO = 0.90  # гар солих нь ийнхүү хурдан байвал хоёр гар ажиллаж байна
+HAND_SPEED_RATIO = 0.90  # гар солих товчнууд дор хаяж 10% хурдан байх босго
 
 FINGER_NUMBERS = {  # хурууны дугаар (өнгө харахгүй сурагчид ч ойлгомжтой байлгах)
     "Left pinky": "1", "Left ring": "2", "Left middle": "3", "Left index": "4",
@@ -311,710 +317,6 @@ PRACTICE_CHOICES = [  # menu дээрх дасгалын төрөл
 
 # *==================== ДЭЛГЭЦИЙН ХЭЛНИЙ TEXT ====================*
 
-UI_TEXT = {  # тоглогчид харагдах бүх text
-    "en": {
-        "window_title": "Neon Type Defender",
-        "game_title": "NEON TYPE DEFENDER",
-        "subtitle_training": "Follow the lessons or choose a free challenge",
-        "subtitle_challenge": "Choose a practice type, language, and difficulty",
-        "language": "Language",
-        "language_en": "English",
-        "language_mn": "Mongolian",
-        "practice": "Practice type",
-        "training": "Training",
-        "words": "Words",
-        "sentences": "Sentences",
-        "lesson": "Lesson",
-        "choose_lesson": "Choose lesson",
-        "unlocked": "unlocked",
-        "focus": "Practice keys",
-        "best": "Best",
-        "stars": "stars",
-        "difficulty": "Difficulty",
-        "easy": "Easy",
-        "normal": "Normal",
-        "hard": "Hard",
-        "menu_help_training": "ENTER: start   1/2: language   3/4/5: mode   ARROWS: choose lesson",
-        "menu_help_challenge": "ENTER: start   1/2: language   3/4/5: Training/Words/Sentences   E/N/H: difficulty",
-        "start": "Start",
-        "tutorial_button": "Keyboard tutorial",
-        "back": "Back",
-        "tutorial_title": "KEYBOARD TUTORIAL",
-        "tutorial_intro": "Colors show which finger controls each key.",
-        "space_thumbs": "SPACE - thumbs",
-        "left_hand": "Left hand",
-        "right_hand": "Right hand",
-        "pinky": "Pinky",
-        "ring": "Ring",
-        "middle": "Middle",
-        "index": "Index",
-        "left_pinky": "Left pinky",
-        "left_ring": "Left ring",
-        "left_middle": "Left middle",
-        "left_index": "Left index",
-        "right_index": "Right index",
-        "right_middle": "Right middle",
-        "right_ring": "Right ring",
-        "right_pinky": "Right pinky",
-        "thumbs": "Thumbs",
-        "none": "None",
-        "tutorial_back_hint": "ESC / T / M - back to the main menu",
-        "earth_border": "EARTH BORDER",
-        "score": "Score",
-        "high": "High",
-        "high_score": "High score",
-        "level": "Level",
-        "lives": "Lives",
-        "goal": "Goal",
-        "combo": "Combo",
-        "best_combo": "Best combo",
-        "wpm": "WPM",
-        "accuracy": "Accuracy",
-        "accuracy_short": "ACC",
-        "mode": "Mode",
-        "training_short": "TRAIN",
-        "sentence_short": "SENT",
-        "current_target": "CURRENT TARGET",
-        "unknown_area": "Unknown finger",
-        "next_key": "Next key",
-        "get_ready": "get ready",
-        "get_ready_title": "GET READY",
-        "go": "GO!",
-        "countdown_skip": "ENTER: start now",
-        "type_first_letter": "type the first letter",
-        "targets": "targets",
-        "lesson_progress": "Lesson progress",
-        "final_level": "Final level",
-        "next_level": "Next level",
-        "mission": "Mission",
-        "cleared": "Cleared",
-        "pause_game_hint": "ESC: pause",
-        "paused": "PAUSED",
-        "continue": "Continue",
-        "restart": "Restart",
-        "main_menu": "Main menu",
-        "quit": "Quit",
-        "pause_shortcuts": "SPACE / ESC: continue   R: restart   M: menu",
-        "lesson_complete": "LESSON COMPLETE",
-        "keep_practicing": "KEEP PRACTICING",
-        "mission_complete": "MISSION COMPLETE",
-        "game_over": "GAME OVER",
-        "result": "Result",
-        "passed": "PASSED",
-        "need_pass": "{value}% needed to unlock the next lesson",
-        "weak_area": "Weak finger",
-        "mistakes": "Mistakes",
-        "rank": "Rank",
-        "level_reached": "Level reached",
-        "missed_letters": "Missed letters",
-        "next_lesson": "Next lesson",
-        "practice_again": "Practice again",
-        "menu": "Menu",
-        "result_hint_next": "ENTER: next lesson   R: retry   M: menu",
-        "result_hint_retry": "R: retry   M: menu   ESC: quit",
-        "result_hint_restart": "R: restart   M: menu   ESC: quit",
-        "coach_wrong": "Next: {key}  |  Use {finger}",
-        "coach_find_target": "Match the first letter of a falling word",
-        "coach_combo_2": "Great rhythm - score x2!",
-        "coach_combo_3": "Excellent control - score x3!",
-        "coach_level": "Level up - speed increased",
-        "coach_miss": "Keep going - focus on the next target",
-        "key_space": "SPACE",
-        "key_period": "PERIOD (.)",
-        "key_comma": "COMMA (,)",
-        "key_semicolon": "SEMICOLON (;)",
-        "key_colon": "COLON (:)",
-        "key_question": "QUESTION (?)",
-        "key_exclamation": "EXCLAMATION (!)",
-        "key_quote": "QUOTE (\")",
-        "key_apostrophe": "APOSTROPHE (')",
-        "key_hyphen": "HYPHEN (-)",
-        "new_keys": "New keys",
-        "tip": "Tip",
-        "use_finger": "Press with",
-        "calm_lesson": "No rush - it waits!",
-        "no_mistakes": "No mistakes at all!",
-        "lesson_map": "Lesson map",
-        "locked": "Locked",
-        "lesson_locked_hint": "Finish lesson {number} to unlock this one",
-        "total_stars": "Stars collected",
-        "keys_learned": "Keys in this lesson",
-        "home_row_ready": "Put your fingers on the home row",
-        "home_keys_hint": "Left index on {left}, right index on {right}",
-        "toggle_hint": "F1 keyboard   F2 sound   F3 hands",
-        "sound_on": "Sound on",
-        "sound_off": "Sound off",
-        "keyboard_on": "Keyboard shown",
-        "keyboard_off": "Keyboard hidden",
-        "hands_on": "Hands shown",
-        "hands_off": "Hands hidden",
-        "pause_game_hint2": "ESC: pause",
-        "space_reflex_ok": "Space after a word is fine - keep going",
-        "boost_title": "Weak keys",
-        "boost_tip": "These are the keys you miss most. A few reps and they will stick.",
-        "boost_locked": "Finish lesson 1 to unlock weak-key practice",
-        "boost_empty": "No weak keys yet - practice a lesson first",
-        "practice_keys": "Keys to practice",
-        "both_hands": "Both hands",
-        "both_hands_yes": "Yes - well done!",
-        "both_hands_no": "Try using both hands",
-        "both_hands_unknown": "Not enough typing to tell",
-        "coach_two_hands": "Use both hands - one hand is resting",
-        "break_time": "You have practiced 10 minutes - take a short break!",
-        "finger_number_legend": "1 pinky   2 ring   3 middle   4 index   T thumb",
-        "who_are_you": "Who is playing?",
-        "student": "Student",
-        "profile_hint": "Click your name. Everyone's stars are saved separately.",
-        "change_student": "Change student",
-        "rename": "Rename",
-        "rename_title": "Type your name",
-        "rename_hint": "ENTER: save    ESC: cancel",
-        "layout_title": "WRONG KEYBOARD LANGUAGE",
-        "layout_switch": "Switch the keyboard to {language}",
-        "layout_shortcut": "Press {shortcut} to switch the keyboard",
-        "practiced": "Practiced",
-        "times": "times",
-        "times_one": "time",
-        "repeat_advice": "Repeat this lesson {count} times so it really sticks",
-        "layout_safe": "Do not worry - these presses are not counted as mistakes",
-        "caps_title": "CAPS LOCK IS ON",
-        "caps_hint": "Press Caps Lock once to turn it off",
-        "caps_safe": "Your presses still count - nothing is marked wrong",
-        "great_job": "GREAT JOB!",
-        "almost_there": "ALMOST THERE",
-        "practice_next": "Practice next",
-        "correct_letters": "Correct letters",
-        "start_lesson": "Start lesson",
-        "shift_hint": "Hold Shift for a capital letter",
-        "space_hint": "Press space with your thumb",
-        "lesson_short": "L",
-        "beginner_note": "Lessons 1-6 wait for you. From lesson 7 the words start to move.",
-    },
-    "mn": {
-        "window_title": "Неон Шивэлтийн Хамгаалагч",
-        "game_title": "НЕОН ШИВЭЛТИЙН ХАМГААЛАГЧ",
-        "subtitle_training": "Хичээлээ дагах эсвэл чөлөөт дасгал сонгоно уу",
-        "subtitle_challenge": "Дасгал, хэл, хүндрэлийн түвшнээ сонгоно уу",
-        "language": "Хэл",
-        "language_en": "Англи",
-        "language_mn": "Монгол",
-        "practice": "Дасгалын төрөл",
-        "training": "Сургалт",
-        "words": "Үг",
-        "sentences": "Өгүүлбэр",
-        "lesson": "Хичээл",
-        "choose_lesson": "Хичээл сонгох",
-        "unlocked": "нээгдсэн",
-        "focus": "Дасгаллах товч",
-        "best": "Шилдэг",
-        "stars": "од",
-        "difficulty": "Хүндрэлийн түвшин",
-        "easy": "Амархан",
-        "normal": "Энгийн",
-        "hard": "Хэцүү",
-        "menu_help_training": "ENTER: эхлэх   1/2: хэл   3/4/5: горим   СУМ: хичээл сонгох",
-        "menu_help_challenge": "ENTER: эхлэх   1/2: хэл   3/4/5: Сургалт/Үг/Өгүүлбэр   E/N/H: хүндрэл",
-        "start": "Эхлэх",
-        "tutorial_button": "Товчлуурын заавар",
-        "back": "Буцах",
-        "tutorial_title": "ТОВЧЛУУРЫН ЗААВАР",
-        "tutorial_intro": "Өнгө нь товч бүрийг аль хуруугаар дарахыг заана.",
-        "space_thumbs": "ЗАЙ - эрхий хуруу",
-        "left_hand": "Зүүн гар",
-        "right_hand": "Баруун гар",
-        "pinky": "Чигчий",
-        "ring": "Ядам",
-        "middle": "Дунд",
-        "index": "Долоовор",
-        "left_pinky": "Зүүн чигчий",
-        "left_ring": "Зүүн ядам",
-        "left_middle": "Зүүн дунд",
-        "left_index": "Зүүн долоовор",
-        "right_index": "Баруун долоовор",
-        "right_middle": "Баруун дунд",
-        "right_ring": "Баруун ядам",
-        "right_pinky": "Баруун чигчий",
-        "thumbs": "Эрхий хуруу",
-        "none": "Алдаагүй",
-        "tutorial_back_hint": "ESC / T / M - үндсэн цэс рүү буцах",
-        "earth_border": "ХАМГААЛАХ ШУГАМ",
-        "score": "Оноо",
-        "high": "Дээд",
-        "high_score": "Дээд оноо",
-        "level": "Түвшин",
-        "lives": "Амь",
-        "goal": "Зорилт",
-        "combo": "Цуврал",
-        "best_combo": "Шилдэг цуврал",
-        "wpm": "Үг/мин",
-        "accuracy": "Зөв бичилт",
-        "accuracy_short": "ЗӨВ",
-        "mode": "Горим",
-        "training_short": "СУРГ",
-        "sentence_short": "ӨГҮҮЛ",
-        "current_target": "ОДОО БИЧИХ",
-        "unknown_area": "Хуруу тодорхойгүй",
-        "next_key": "Дараагийн товч",
-        "get_ready": "бэлдээрэй",
-        "get_ready_title": "ГАРАА БАЙРЛУУЛ",
-        "go": "ЭХЭЛ!",
-        "countdown_skip": "ENTER: шууд эхлэх",
-        "type_first_letter": "эхний үсгийг дар",
-        "targets": "дасгал",
-        "lesson_progress": "Хичээлийн явц",
-        "final_level": "Сүүлийн түвшин",
-        "next_level": "Дараагийн түвшин",
-        "mission": "Даалгавар",
-        "cleared": "Дуусгасан",
-        "pause_game_hint": "ESC: түр зогсоох",
-        "paused": "ТҮР ЗОГССОН",
-        "continue": "Үргэлжлүүлэх",
-        "restart": "Дахин эхлэх",
-        "main_menu": "Үндсэн цэс",
-        "quit": "Гарах",
-        "pause_shortcuts": "ЗАЙ / ESC: үргэлжлүүлэх   R/Р: дахин эхлэх   M/М: цэс",
-        "lesson_complete": "ХИЧЭЭЛ ДУУСЛАА",
-        "keep_practicing": "ДАХИН ДАВТААРАЙ",
-        "mission_complete": "ДААЛГАВАР БИЕЛЛЭЭ",
-        "game_over": "ТОГЛОЛТ ДУУСЛАА",
-        "result": "Үр дүн",
-        "passed": "ТЭНЦСЭН",
-        "need_pass": "Дараагийн хичээлийг нээхэд {value}% хэрэгтэй",
-        "weak_area": "Их алдсан хуруу",
-        "mistakes": "Алдаа",
-        "rank": "Үнэлгээ",
-        "level_reached": "Хүрсэн түвшин",
-        "missed_letters": "Алдсан үсэг",
-        "next_lesson": "Дараагийн хичээл",
-        "practice_again": "Дахин хийх",
-        "menu": "Цэс",
-        "result_hint_next": "ENTER: дараагийн хичээл   R/Р: давтах   M/М: цэс",
-        "result_hint_retry": "R/Р: давтах   M/М: цэс   ESC: гарах",
-        "result_hint_restart": "R/Р: дахин эхлэх   M/М: цэс   ESC: гарах",
-        "coach_wrong": "Дарах товч: {key}  |  Хуруу: {finger}",
-        "coach_find_target": "Унаж буй үгийн эхний үсгийг олоорой",
-        "coach_combo_2": "Сайн хэмнэл - оноо x2!",
-        "coach_combo_3": "Маш сайн - оноо x3!",
-        "coach_level": "Түвшин ахилаа - хурд нэмэгдлээ",
-        "coach_miss": "Үргэлжлүүлээрэй - дараагийн байдаа анхаар",
-        "key_space": "ЗАЙ",
-        "key_period": "ЦЭГ (.)",
-        "key_comma": "ТАСЛАЛ (,)",
-        "key_semicolon": "ЦЭГТЭЙ ТАСЛАЛ (;)",
-        "key_colon": "ХОЁР ЦЭГ (:)",
-        "key_question": "АСУУЛТ (?)",
-        "key_exclamation": "АНХААРУУЛГА (!)",
-        "key_quote": "ХАШИЛТ (\")",
-        "key_apostrophe": "ДАН ХАШИЛТ (')",
-        "key_hyphen": "ЗУРААС (-)",
-        "new_keys": "Шинэ товч",
-        "tip": "Зөвлөгөө",
-        "use_finger": "Дарах хуруу",
-        "calm_lesson": "Тайван - үг хүлээнэ!",
-        "no_mistakes": "Нэг ч алдаагүй!",
-        "lesson_map": "Хичээлийн зураглал",
-        "locked": "Хаалттай",
-        "lesson_locked_hint": "{number}-р хичээлийг дуусгавал энэ нээгдэнэ",
-        "total_stars": "Цуглуулсан од",
-        "keys_learned": "Энэ хичээлийн товч",
-        "home_row_ready": "Хуруугаа үндсэн мөр дээр тавь",
-        "home_keys_hint": "Зүүн долоовор {left}, баруун долоовор {right} дээр",
-        "toggle_hint": "F1 keyboard   F2 дуу   F3 гар",
-        "sound_on": "Дуу онтой",
-        "sound_off": "Дуу хаалттай",
-        "keyboard_on": "Keyboard харагдана",
-        "keyboard_off": "Keyboard нуугдав",
-        "hands_on": "Гар харагдана",
-        "hands_off": "Гар нуугдав",
-        "pause_game_hint2": "ESC: түр зогсоох",
-        "space_reflex_ok": "Үгийн дараа зай дарсан нь зүгээр - үргэлжлүүл",
-        "boost_title": "Сул товч",
-        "boost_tip": "Эдгээр нь хамгийн их алддаг товчнууд. Хэд дахин давтвал тогтоно.",
-        "boost_locked": "1-р хичээлийг дуусгавал сул товчны дасгал нээгдэнэ",
-        "boost_empty": "Сул товч бүртгэгдээгүй - эхлээд хичээл хийгээрэй",
-        "practice_keys": "Дасгаллах товч",
-        "both_hands": "Хоёр гар",
-        "both_hands_yes": "Тийм - сайн байна!",
-        "both_hands_no": "Хоёр гараа ашиглаж үзээрэй",
-        "both_hands_unknown": "Дүгнэхэд бичилт хүрэлцсэнгүй",
-        "coach_two_hands": "Хоёр гараа ашигла - нэг гар нь чөлөөтэй байна",
-        "break_time": "10 минут дасгаллаа - бага зэрэг амсхийгээрэй!",
-        "finger_number_legend": "1 чигчий   2 ядам   3 дунд   4 долоовор   T эрхий",
-        "who_are_you": "Хэн тоглох вэ?",
-        "student": "Сурагч",
-        "profile_hint": "Нэр дээрээ дар. Хүн бүрийн од тусад нь хадгалагдана.",
-        "change_student": "Сурагч солих",
-        "rename": "Нэр солих",
-        "rename_title": "Нэрээ бич",
-        "rename_hint": "ENTER: хадгалах    ESC: болих",
-        "layout_title": "ГАРЫН ХЭЛ БУРУУ БАЙНА",
-        "layout_switch": "Гарын хэлээ {language} болго",
-        "layout_shortcut": "{shortcut} дарж гарын хэлээ солино",
-        "practiced": "Дасгалласан",
-        "times": "удаа",
-        "times_one": "удаа",
-        "repeat_advice": "{count} дахин давтвал сайн тогтоно",
-        "layout_safe": "Санаа зоволтгүй - эдгээр даралтыг алдаа гэж тооцохгүй",
-        "caps_title": "CAPS LOCK АСААЛТТАЙ БАЙНА",
-        "caps_hint": "Caps Lock товчийг нэг дарж унтраа",
-        "caps_safe": "Даралт чинь зөв тоологдож байгаа - алдаа болоогүй",
-        "great_job": "БАЯР ХҮРГЭЕ!",
-        "almost_there": "БАГА ЗЭРЭГ ДУТЛАА",
-        "practice_next": "Дараа дасгаллах",
-        "correct_letters": "Зөв үсэг",
-        "start_lesson": "Хичээл эхлэх",
-        "shift_hint": "Том үсэг гаргахад Shift дар",
-        "space_hint": "Зайг эрхий хуруугаар дар",
-        "lesson_short": "Х",
-        "beginner_note": "1-6 хичээл хүлээж байдаг. 7-оос үг унаж эхэлнэ.",
-    },
-}
-
-FINGER_TEXT_KEYS = {  # internal finger нэрийг UI text key-тэй холбоно
-    "Left pinky": "left_pinky",
-    "Left ring": "left_ring",
-    "Left middle": "left_middle",
-    "Left index": "left_index",
-    "Right index": "right_index",
-    "Right middle": "right_middle",
-    "Right ring": "right_ring",
-    "Right pinky": "right_pinky",
-    "Thumbs": "thumbs",
-}
-
-
-# *==================== ҮГИЙН САН БА ТУСЛАХ ФУНКЦҮҮД ====================*
-
-ENGLISH_WORDS = [  # Англи үгийн сан
-    "array", "class", "object", "method", "search", "sort", "stack", "queue",
-    "tree", "graph", "python", "pygame", "window", "event", "sprite", "level",
-    "score", "combo", "logic", "input", "output", "memory", "cache", "file",
-    "system", "update", "render", "loop", "random", "keyboard", "project",
-    "student", "teacher", "report", "diagram", "algorithm", "function",
-    "condition", "variable", "collision", "interface", "accuracy", "typing",
-    "defender", "terminal", "computer", "program", "database", "network",
-    "quick", "quiz", "query", "zone", "zero", "syntax", "index", "pixel",
-    "layout", "focus", "rhythm", "thumb", "space", "finger", "practice",
-    "lesson", "answer", "screen", "button", "target", "yellow", "purple",
-    "orange", "watch", "write", "learn", "exam", "box", "jump", "value",
-]
-
-MONGOLIAN_FALLBACK = [  # нөөц Монгол үгс
-    "алгоритм", "өгөгдөл", "класс", "объект", "метод", "функц", "хайлт",
-    "тоглоом", "оноо", "түвшин", "комбо", "амь", "шивэх", "хурд",
-    "нарийвчлал", "тайлан", "зохиомж", "диаграм", "пайтон", "пигейм",
-    "дасгал", "хуруу", "товч", "мөр", "зай", "анхаарал", "хэмнэл",
-    "зорилго", "суралцах", "давтах", "амжилт", "шагнал", "түвшин",
-]
-
-SENTENCE_BANKS = {  # difficulty-ээр өөрчлөгдөх өгүүлбэрүүд
-    "en": {
-        "easy": [
-            "keep fingers on home row",
-            "type slowly and clearly",
-            "practice every day",
-            "look at the screen",
-            "use both hands",
-            "press space with thumbs",
-            "find each key calmly",
-            "left and right hands work",
-            "focus on the next letter",
-            "quick fox jumps over lazy dog",
-            "quiz words help fingers",
-            "type one line at a time",
-        ],
-        "normal": [
-            "Keep fingers on the home row.",
-            "Type slowly and clearly.",
-            "Practice every day.",
-            "Look at the screen.",
-            "Use both hands.",
-            "Press space with your thumbs.",
-            "Find each key calmly.",
-            "Left and right hands work together.",
-            "Focus on the next letter.",
-            "Quick foxes jump over lazy dogs.",
-            "Quiz words help every finger.",
-            "Type one line at a time.",
-        ],
-        "hard": [
-            "Keep fingers on the home row, then type smoothly.",
-            "Type slowly, clearly, and without looking down.",
-            "Practice every day, even for a short time.",
-            "Look at the screen, not at the keyboard.",
-            "Use both hands, and keep a steady rhythm.",
-            "Press space with your thumbs; keep your wrists relaxed.",
-            "Quick foxes jump, while lazy dogs watch.",
-            "Quiz words, extra letters, and rhythm build control.",
-            "Focus on the next letter: do not rush.",
-            "Type one clean line, then prepare for the next.",
-        ],
-    },
-    "mn": {
-        "easy": [
-            "гараа зөв байрлуул",
-            "удаан зөв бич",
-            "өдөр бүр давт",
-            "дэлгэцээ харж бич",
-            "хоёр гараа ашигла",
-            "зай товчийг эрхий хуруугаар дар",
-            "дараагийн үсгээ тайван хай",
-            "алдаанаас айлгүй дахин оролд",
-            "нэг мөрийг дуустал бич",
-            "зөв хэмнэлээр үргэлжлүүл",
-            "анхаарлаа дэлгэц дээр барь",
-        ],
-        "normal": [
-            "Гараа зөв байрлуул.",
-            "Удаан зөв бич.",
-            "Өдөр бүр давт.",
-            "Дэлгэцээ харж бич.",
-            "Хоёр гараа ашигла.",
-            "Зай товчийг эрхий хуруугаар дар.",
-            "Дараагийн үсгээ тайван хай.",
-            "Алдаанаас айлгүй дахин оролд.",
-            "Нэг мөрийг дуустал бич.",
-            "Зөв хэмнэлээр үргэлжлүүл.",
-            "Анхаарлаа дэлгэц дээр барь.",
-        ],
-        "hard": [
-            "Гараа зөв байрлуул, дараа нь тайван бич.",
-            "Удаан, зөв, тогтвортой бичиж сур.",
-            "Өдөр бүр давт, бага багаар сайжир.",
-            "Дэлгэцээ харж бич, товчлуур руу бүү ширт.",
-            "Хоёр гараа ашигла, хэмнэлээ алдахгүй бай.",
-            "Зай товчийг эрхий хуруугаар дар; мөрөө сул байлга.",
-            "Дараагийн үсгээ тайван хай, гэхдээ удаан бүү зогс.",
-            "Алдаанаас айлгүй дахин оролд, хэмнэлээ хадгал.",
-            "Нэг мөрийг дуустал бич, дараагийн мөрөнд бэлд.",
-            "Анхаарлаа дэлгэц дээр барь, гараа байрлалаас бүү ав.",
-        ],
-    },
-}
-
-
-# *==================== GUIDED TRAINING LESSON-ҮҮД ====================*
-
-TRAINING_PASS_ACCURACY = 85  # дараагийн lesson нээх босго
-
-# 6-р класст keyboard-той анх танилцаж байгаа сурагчид зориулж хичээл бүрт
-# ердөө 2 шинэ товч нэмдэг 12 шаттай дараалал болгов. Эхний 6 хичээлд үг унахгүй
-# (тайван дасгал), дараа нь аажмаар унаж эхэлнэ.
-TRAINING_LESSONS = {  # хэл тус бүрийн шаталсан lesson
-    "en": [
-        {
-            "id": "l01", "title": "Home keys F and J", "focus": "F J", "new_keys": "F J",
-            "tip": "Feel the two small bumps on F and J. Rest your index fingers there.",
-            "goal": 8, "sentence": False, "fall": False,
-            "items": ["ff", "jj", "fj", "jf", "ffjj", "jjff", "fjfj", "jfjf"],
-        },
-        {
-            "id": "l02", "title": "Add D and K", "focus": "D F J K", "new_keys": "D K",
-            "tip": "Your middle fingers sit right next to your index fingers.",
-            "goal": 8, "sentence": False, "fall": False,
-            "items": ["dd", "kk", "dk", "kd", "ddkk", "kkdd", "dkfj", "kdjf"],
-        },
-        {
-            "id": "l03", "title": "Add S and L", "focus": "S D F J K L", "new_keys": "S L",
-            "tip": "Ring fingers reach out to S and L, then come straight back.",
-            "goal": 8, "sentence": False, "fall": False,
-            "items": ["ss", "ll", "sl", "ls", "ssll", "llss", "slkd", "lsdk"],
-        },
-        {
-            "id": "l04", "title": "Add A and ;", "focus": "A S D F J K L ;", "new_keys": "A ;",
-            "tip": "Little fingers cover A and the ; key. Now all eight fingers have a home.",
-            "goal": 8, "sentence": False, "fall": False,
-            "items": ["aa", ";;", "a;", ";a", "asdf", "jkl;", "fdsa", ";lkj"],
-        },
-        {
-            "id": "l05", "title": "Home row words", "focus": "A S D F J K L ;", "new_keys": "-",
-            "tip": "Real words now. Keep every finger touching its home key.",
-            "goal": 10, "sentence": False, "fall": False,
-            "items": ["sad", "dad", "fad", "lad", "ask", "all", "fall", "flask", "salad", "asks"],
-        },
-        {
-            "id": "l06", "title": "Add G and H", "focus": "A S D F G H J K L ;", "new_keys": "G H",
-            "tip": "Index fingers stretch inward for G and H, then jump back to F and J.",
-            "goal": 10, "sentence": False, "fall": False,
-            "items": ["gg", "hh", "gh", "hg", "gag", "hah", "glad", "flash", "hall", "gash"],
-        },
-        {
-            "id": "l07", "title": "Top row: E and I", "focus": "E I", "new_keys": "E I",
-            "tip": "Middle fingers reach up. Words move now - look at the screen, not your hands.",
-            "goal": 10, "sentence": False, "fall": True,
-            "items": ["ee", "ii", "ie", "ei", "die", "led", "fig", "kid", "file", "field"],
-        },
-        {
-            "id": "l08", "title": "Top row: R U T Y", "focus": "R T Y U", "new_keys": "R U T Y",
-            "tip": "Index fingers do the most work up here. Keep your wrists quiet.",
-            "goal": 10, "sentence": False, "fall": True,
-            "items": ["rr", "uu", "tt", "yy", "rug", "fur", "try", "stay", "rush", "guard"],
-        },
-        {
-            "id": "l09", "title": "Top row: W O Q P", "focus": "Q W O P", "new_keys": "W O Q P",
-            "tip": "Ring and little fingers finish the top row. The top row is done!",
-            "goal": 10, "sentence": False, "fall": True,
-            "items": ["ww", "oo", "qq", "pp", "who", "top", "quiet", "paper", "proper", "query"],
-        },
-        {
-            "id": "l10", "title": "Bottom row: V B N M", "focus": "V B N M", "new_keys": "V B N M",
-            "tip": "Curl your index fingers down. Your palms stay still.",
-            "goal": 10, "sentence": False, "fall": True,
-            "items": ["vv", "bb", "nn", "mm", "van", "big", "name", "number", "brave", "mobile"],
-        },
-        {
-            "id": "l11", "title": "Bottom row: C X Z , .", "focus": "Z X C , . /", "new_keys": "C X Z , .",
-            "tip": "The last three fingers reach down. After this you know every letter!",
-            "goal": 10, "sentence": False, "fall": True,
-            "items": ["cc", "xx", "zz", "cat", "zone", "exam", "voice", "excel", "comma", "zebra"],
-        },
-        {
-            "id": "l12", "title": "Sentences and capitals", "focus": "Shift, space, punctuation",
-            "new_keys": "Shift  Space  .",
-            "tip": "Hold Shift with the opposite little finger, and press space with a thumb.",
-            "goal": 5, "sentence": True, "fall": True,
-            "items": [
-                "Keep both hands on the home row.",
-                "Type slowly, then build speed.",
-                "Look at the screen, not the keys.",
-                "Press space with your thumbs.",
-                "Sit up straight and relax.",
-                "Stay calm and keep a steady beat.",
-            ],
-        },
-    ],
-    "mn": [
-        {
-            "id": "l01", "title": "Үндсэн товч Ө ба Р", "focus": "Ө Р", "new_keys": "Ө Р",
-            "tip": "Ө ба Р товч дээрх жижиг сэвх мэдрэгдэнэ. Долоовор хуруугаа тэнд тавь.",
-            "goal": 8, "sentence": False, "fall": False,
-            "items": ["өө", "рр", "өр", "рө", "өөрр", "ррөө", "өрөр", "рөрө"],
-        },
-        {
-            "id": "l02", "title": "Б ба О нэмнэ", "focus": "Б Ө Р О", "new_keys": "Б О",
-            "tip": "Дунд хуруу нь долоовор хурууны хажууд байрлана.",
-            "goal": 8, "sentence": False, "fall": False,
-            "items": ["бб", "оо", "бо", "об", "ббоо", "ообб", "боб", "обо"],
-        },
-        {
-            "id": "l03", "title": "Ы ба Л нэмнэ", "focus": "Ы Б Ө Р О Л", "new_keys": "Ы Л",
-            "tip": "Ядам хуруу Ы ба Л руу хүрээд шууд буцаж ирнэ.",
-            "goal": 8, "sentence": False, "fall": False,
-            "items": ["ыы", "лл", "ыл", "лы", "ыылл", "ллыы", "бол", "лоб"],
-        },
-        {
-            "id": "l04", "title": "Й ба Д нэмнэ", "focus": "Й Ы Б Ө Р О Л Д", "new_keys": "Й Д",
-            "tip": "Чигчий хуруу Й ба Д товчийг хариуцна. Одоо найман хуруу бүгд байрандаа.",
-            "goal": 8, "sentence": False, "fall": False,
-            "items": ["йй", "дд", "йд", "дй", "ййдд", "ддйй", "бод", "дор"],
-        },
-        {
-            "id": "l05", "title": "Үндсэн мөрийн үгс", "focus": "Й Ы Б Ө | Р О Л Д", "new_keys": "-",
-            "tip": "Одоо жинхэнэ үг. Хуруу бүр байрандаа хүрсэн байг.",
-            "goal": 10, "sentence": False, "fall": False,
-            "items": ["бол", "бод", "дор", "олд", "бор", "бөөр", "дөрөө", "оролд", "долоо", "бодол", "боодол"],
-        },
-        {
-            "id": "l06", "title": "А ба Х нэмнэ", "focus": "Й Ы Б Ө А | Х Р О Л Д", "new_keys": "А Х",
-            "tip": "Долоовор хуруу дотогш А, Х руу сунгаад Ө, Р дээрээ буцаж ирнэ.",
-            "goal": 10, "sentence": False, "fall": False,
-            "items": ["аа", "хх", "ах", "ха", "аахх", "хол", "хар", "хад", "алх", "ахлах"],
-        },
-        {
-            "id": "l07", "title": "Дээд мөр: У ба Ш", "focus": "У Ш", "new_keys": "У Ш",
-            "tip": "Дунд хуруу дээшээ хүрнэ. Одооноос үг унана - гар биш дэлгэцээ хар.",
-            "goal": 10, "sentence": False, "fall": True,
-            "items": ["уу", "шш", "уш", "шу", "уушш", "шар", "уул", "уур", "хашаа", "шуу"],
-        },
-        {
-            "id": "l08", "title": "Дээд мөр: Ж Г Э Н", "focus": "Ж Э Н Г", "new_keys": "Ж Г Э Н",
-            "tip": "Дээд мөрөнд долоовор хуруу их ажиллана. Мөрөө сул байлга.",
-            "goal": 10, "sentence": False, "fall": True,
-            "items": ["жж", "гг", "ээ", "нн", "гар", "нар", "гэр", "нэг", "жаахан", "хэн"],
-        },
-        {
-            "id": "l09", "title": "Дээд мөр: Ц Ү Ф З", "focus": "Ф Ц Ү З", "new_keys": "Ц Ү Ф З",
-            "tip": "Ядам ба чигчий хуруу дээд мөрийг дуусгана. Дээд мөр бүтэн сурлаа!",
-            "goal": 10, "sentence": False, "fall": True,
-            "items": ["цц", "үү", "фф", "зз", "цаг", "үзэг", "зураг", "хүн", "нүд", "цэцэг"],
-        },
-        {
-            "id": "l10", "title": "Доод мөр: С М И Т", "focus": "С М И Т", "new_keys": "С М И Т",
-            "tip": "Долоовор хуруугаа доошоо мурий. Алга нь хөдөлгөөнгүй байна.",
-            "goal": 10, "sentence": False, "fall": True,
-            "items": ["сс", "мм", "ии", "тт", "сар", "мал", "мод", "талх", "тас", "нэрс"],
-        },
-        {
-            "id": "l11", "title": "Доод мөр: Ё Ь Ч В Я Ю", "focus": "Я Ч Ё Ь В Ю", "new_keys": "Ё Ь Ч В Я Ю",
-            "tip": "Сүүлийн гурван хуруу доошоо хүрнэ. Үүний дараа бүх үсэг сурсан болно!",
-            "goal": 10, "sentence": False, "fall": True,
-            "items": ["чч", "вв", "яя", "юм", "чоно", "ямар", "морь", "аяга", "ваар", "ёс"],
-        },
-        {
-            "id": "l12", "title": "Өгүүлбэр ба том үсэг", "focus": "Том үсэг, зай, цэг таслал",
-            "new_keys": "Shift  Зай  .",
-            "tip": "Том үсэг гаргахад эсрэг гарын чигчийгээр Shift дарж, зайг эрхий хуруугаар дар.",
-            "goal": 5, "sentence": True, "fall": True,
-            "items": [
-                "Гараа зөв байрлуул.",
-                "Удаан, зөв бич.",
-                "Хоёр гараа ашигла.",
-                "Дэлгэцээ харж бич.",
-                "Өдөр бүр тайван давт.",
-                "Алдаанаас айлгүй оролд.",
-            ],
-        },
-    ],
-}
-
-# *==================== ДАВТАЛТЫН ХЭМЖЭЭ ====================*
-# Хуруунд тогтоход олон зуун давталт хэрэгтэй. Эхний хувилбарт нэг хичээл ~30
-# даралт байсан нь ердөө 1 минут болж, мотор дадал тогтох хугацаа хүрэлцэхгүй байв.
-# Тиймээс target-ийн тоог нэг хичээл 3-4 минут болтол нэмэв. Хичээлийн үгс дуусвал
-# WordBank дахин холиод давтдаг тул шинэ үг нэмэх шаардлагагүй.
-DRILL_GOAL_FIRST = 28  # 1-4 хичээл: 2-4 үсэгтэй хуурай дасгал
-DRILL_GOAL_LATER = 24  # 5-11 хичээл: үгтэй дасгал (2 үсэгтэй дасгал ч 60+ даралт болно)
-SENTENCE_GOAL = 6  # 12 хичээл: өгүүлбэр
-RECOMMENDED_RUNS = 3  # нэг хичээлийг хэд дахин давтахыг зөвлөх
-
-
-def apply_practice_volume():  # хичээл бүрийн target тоог давталтад хүрэлцэхээр тохируулна
-    for lessons in TRAINING_LESSONS.values():
-        for number, lesson in enumerate(lessons, start=1):
-            if lesson["sentence"]:
-                lesson["goal"] = SENTENCE_GOAL
-            elif number <= 4:
-                lesson["goal"] = DRILL_GOAL_FIRST
-            else:
-                lesson["goal"] = DRILL_GOAL_LATER
-
-
-apply_practice_volume()  # import хийхэд нэг л удаа ажиллана
-
-
-PRAISE_MESSAGES = {  # үг дуусгахад гарах дэмжих мессеж
-    "en": ["Nice!", "Great!", "Well done!", "Perfect!", "You got it!", "Super!", "Keep going!"],
-    "mn": ["Сайн!", "Гоё!", "Бүтлээ!", "Мундаг!", "Зөв!", "Супер!", "Үргэлжлүүл!"],
-}
-
-POSTURE_TIPS = {  # countdown болон result дээр гарах богино зөвлөгөө
-    "en": [
-        "Sit up straight, both feet on the floor.",
-        "Elbows close to your body, wrists up.",
-        "Look at the screen, not at your fingers.",
-        "Slow and correct beats fast and wrong.",
-        "Relax your shoulders and breathe.",
-    ],
-    "mn": [
-        "Шулуун сууж, хоёр хөлөө шалан дээр тавь.",
-        "Тохойгоо биендээ нааж, бугуйгаа дээш байлга.",
-        "Хуруу биш дэлгэцээ хар.",
-        "Хурдан алдахаас удаан зөв бичих нь дээр.",
-        "Мөрөө сулруулж, амьсгалаа тэгшлээрэй.",
-    ],
-}
-
-
 def load_highscore():
     try:
         with SAVE_FILE.open("r", encoding="utf-8") as file:  # хадгалсан JSON файлыг нээнэ
@@ -1082,6 +384,10 @@ def sanitize_progress(saved):  # нэг сурагчийн progress-ийг шү�
         best = language_data.get("best", {})  # lesson record-ууд
         if isinstance(best, dict):
             progress[language]["best"] = best
+            if language == "mn" and unlocked == 12:
+                completed = best.get("l12")
+                if isinstance(completed, dict) and 1 <= safe_int(completed.get("stars")) <= 3:
+                    progress[language]["unlocked"] = min(13, len(lessons))  # хуучин сургалтыг дуусгасан бол шинэ хичээл нээнэ
         progress[language]["keys"] = clean_key_stats(language_data.get("keys", {}))  # товч тутмын статистик
     return progress
 
@@ -1315,25 +621,6 @@ def finger_for_letter(letter, language="en"):  # үсгийн хариуцах �
     if language == "mn":
         return MN_KEY_TO_FINGER.get(key) or KEY_TO_FINGER.get(key)
     return KEY_TO_FINGER.get(key)
-
-
-def lesson_pass_accuracy(number):  # хичээлийн дугаараар тэнцэх босго
-    # Анхны хичээлүүд дээр босгыг зөөлрүүлж, сурагчийг эхнээсээ бухимдуулахгүй.
-    if number <= 4:
-        return 70  # эхний 4 хичээл
-    if number <= 8:
-        return 80  # дунд хичээлүүд
-    return TRAINING_PASS_ACCURACY  # сүүлийн хичээлүүд
-
-
-def training_stars(accuracy, pass_accuracy=TRAINING_PASS_ACCURACY):  # accuracy-гаар lesson star тооцно
-    if accuracy < pass_accuracy:
-        return 0  # тэнцээгүй
-    if accuracy >= 97:
-        return 3  # бараг алдаагүй
-    if accuracy >= (pass_accuracy + 100) // 2:
-        return 2  # босгоос дээгүүр
-    return 1  # яг тэнцсэн
 
 
 class SoundKit:  # тоглоомын жижиг дуунууд (файлгүй, өөрөө үүсгэнэ)
@@ -2464,13 +1751,16 @@ class TypingGame:
     def training_lesson_rect(self):  # menu lesson card
         return pygame.Rect(WIDTH // 2 - 300, 430, 600, 70)
 
+    def training_lesson_columns(self):
+        return (len(TRAINING_LESSONS[self.language]) + 2) // 2
+
     def training_lesson_button_rects(self):  # lesson map-ийн хичээлийн tile-ууд
-        # 12 хичээлийг 6-6-аар хоёр мөрөнд байрлуулж "зураглал" шиг харуулна.
+        # Хичээл болон сул товчны дасгалыг хоёр мөрөнд байрлуулна.
         width = 64  # tile өргөн
         height = 46  # tile өндөр
         gap = 12  # tile хоорондын зай
-        per_row = 7  # мөрд байх tile
-        count = len(TRAINING_LESSONS[self.language]) + 1  # 12 хичээл + сул товчны дасгал
+        per_row = self.training_lesson_columns()
+        count = len(TRAINING_LESSONS[self.language]) + 1  # хичээлүүд + сул товчны дасгал
         row_width = per_row * width + (per_row - 1) * gap  # мөрийн өргөн
         left = WIDTH // 2 - row_width // 2  # мөрийг голлуулна
         rects = []
@@ -2599,9 +1889,9 @@ class TypingGame:
         elif event.key == pygame.K_5:
             self.practice_mode = "sentences"
         elif event.key == pygame.K_UP and self.is_training_mode():
-            self.set_training_lesson(self.training_lesson_index - 7)  # зураглалын дээд мөр
+            self.set_training_lesson(self.training_lesson_index - self.training_lesson_columns())  # зураглалын дээд мөр
         elif event.key == pygame.K_DOWN and self.is_training_mode():
-            self.set_training_lesson(self.training_lesson_index + 7)  # зураглалын доод мөр
+            self.set_training_lesson(self.training_lesson_index + self.training_lesson_columns())  # зураглалын доод мөр
         elif event.key == pygame.K_e and not self.is_training_mode():
             self.difficulty = "easy"  # E товчоор Easy mode сонгоно
         elif event.key == pygame.K_n and not self.is_training_mode():
@@ -2642,10 +1932,8 @@ class TypingGame:
             return True
         return False
 
-    def record_hand_timing(self, letter):  # цохилт хоорондын хугацааг гарын хамаараар хуваана
-        # Хоёр гараар зөв бичдэг хүн гар сольж дарахдаа (F -> J) нэг гараар дарахаас
-        # хурдан байдаг, учир нь хоёр гар зэрэг хөдөлнө. Нэг хуруугаар хайж дардаг
-        # сурагчид энэ зөрүү гарахгүй тул үүнийг мэдэж зөвлөгөө өгч чадна.
+    def record_hand_timing(self, letter):  # цохилт хоорондын хугацааг товчны гарын бүсээр хуваана
+        # Үсгийн байршлаар хэмнэлийг харьцуулна; бодитоор ашигласан хурууг тогтоохгүй.
         now = pygame.time.get_ticks()  # одоогийн хугацаа
         finger = finger_for_letter(letter, self.language)  # дарсан хуруу
         hand = finger.split()[0] if finger and finger != "Thumbs" else None  # Left / Right
@@ -2658,14 +1946,14 @@ class TypingGame:
         self.last_hand = hand  # эрхий хуруу (зай) дараалал таслана
         self.last_key_time = now
 
-    def uses_both_hands(self):  # хоёр гараар бичиж байгаа эсэх (мэдэгдэхгүй бол None)
+    def uses_both_hands(self):  # зөвхөн гар солих хэмнэлийн давуу тал (бичилт бага бол None)
         alt = self.hand_intervals["alt"]  # гар сольсон цохилтууд
         same = self.hand_intervals["same"]  # нэг гарын цохилтууд
         if len(alt) < HAND_SAMPLE_MIN or len(same) < HAND_SAMPLE_MIN:
             return None  # дүгнэхэд хэт бага sample
         return median(alt) <= median(same) * HAND_SPEED_RATIO
 
-    def maybe_nudge_two_hands(self):  # нэг гараар бичиж байвал нэг удаа сануулна
+    def maybe_nudge_two_hands(self):  # үндсэн байрлалыг нэг удаа сануулна
         if self.two_hand_nudged:
             return
         if self.uses_both_hands() is False:
@@ -2762,6 +2050,8 @@ class TypingGame:
                 self.schedule_training_retry(self.target.text)  # хоёр target-ийн дараа давтана
                 self.target.retry_scheduled = True  # нэг удаа schedule хийнэ
             wrong_push = self.difficulty_setting()["wrong_push"]  # буруу үед татах хэмжээ
+            if self.is_sentence_mode():
+                wrong_push /= 2  # урт өгүүлбэрийн алдааны таталтыг зөөллөнө
             if self.target and wrong_push > 0:
                 self.target.pull_forward(wrong_push)  # буруу бол ойртуулна
             self.flash_color = self.difficulty_setting()["mistake_color"]  # gentle/alert өнгө
@@ -2772,13 +2062,16 @@ class TypingGame:
         self.score.add_hit()  # зөв үсэг дарсан тул оноо болон combo нэмэгдэнэ
         self.sound.play("hit")  # товч дарсан баталгааны дуу
         self.score.add_key_result(expected_letter, True)  # тухайн товчийн зөв даралт
-        self.record_hand_timing(expected_letter)  # хоёр гар ажиллаж байгаа эсэхийг хэмжинэ
+        self.record_hand_timing(expected_letter)  # гар солих хэмнэлийг харьцуулна
         if self.score.combo == 25:
             self.show_coach(self.ui("coach_combo_3"), YELLOW, 2.0)  # x3 milestone
         elif self.score.combo == 10:
             self.show_coach(self.ui("coach_combo_2"), GREEN, 2.0)  # x2 milestone
+        correct_push = self.difficulty_setting()["correct_push"]
+        if self.is_sentence_mode():
+            correct_push /= 4  # даралт бүр мэдрэгдэх ч удаан бичилт уналтыг зогсоохгүй
         top_limit = min(TOP_BAR + 26, self.target.y) if self.uses_centered_text() else -90  # урт text дээш үсрэхгүй
-        self.target.push_back(self.difficulty_setting()["correct_push"], top_limit)  # зөв бол холдуулна
+        self.target.push_back(correct_push, top_limit)  # зөв бол холдуулна
         self.fire_at(self.target.x, self.target.y + 10)  # laser
         self.burst(self.target.x, self.target.y + 10, 4)  # жижиг effect
 
@@ -3249,7 +2542,7 @@ class TypingGame:
             self.draw_star_shape(start + index * step, center_y, size, YELLOW if filled else darken(MUTED, 0.7), filled)
 
     def draw_lesson_map(self, mouse):  # хичээлийн зураглалыг зурна
-        # 12 хичээл, нээгдсэн эсэх, авсан од - бүгдийг нэг харцаар харуулна.
+        # Хичээлүүд, нээгдсэн эсэх, авсан од - бүгдийг нэг харцаар харуулна.
         lessons = TRAINING_LESSONS[self.language]
         unlocked = self.progress[self.language]["unlocked"]  # нээгдсэн тоо
         best = self.progress[self.language]["best"]  # хадгалсан record
@@ -3436,7 +2729,7 @@ class TypingGame:
             self.screen.blit(text, text.get_rect(center=rect.center))
 
         if self.is_training_mode():
-            self.draw_lesson_map(mouse)  # 12 хичээлийн зураглал
+            self.draw_lesson_map(mouse)  # хичээлийн зураглал
         else:
             # Challenge үед Easy/Normal/Hard сонголтыг харуулна.
             diff_label = self.cache.render(self.font_tiny, self.ui("difficulty"), MUTED)
@@ -3942,7 +3235,7 @@ class TypingGame:
         weak_image = self.cache.render(self.font_small, self.fit_text(self.font_small, weak_line, WIDTH - 80), weak_color)
         self.screen.blit(weak_image, weak_image.get_rect(center=(WIDTH // 2, 442)))
 
-        hands = self.uses_both_hands()  # хоёр гараар бичсэн эсэх
+        hands = self.uses_both_hands()  # хурууны дүгнэлт биш, цохилтын хэмнэл
         if hands is None:
             hands_text, hands_color = self.ui("both_hands_unknown"), darken(MUTED, 0.95)
         elif hands:

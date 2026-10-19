@@ -7,7 +7,7 @@
 A touch typing tutor for absolute beginners, in **English and Mongolian Cyrillic**.
 
 Built for children around 10–12 years old who are meeting a keyboard for the first time. Guided
-training introduces **two new keys per lesson**, shows an on-screen keyboard with the next key lit
+training introduces **small groups of new keys**, shows an on-screen keyboard with the next key lit
 and the correct finger highlighted, and gates progress on **accuracy rather than speed** — speed
 is what you get *after* accuracy, and rewarding fast-but-sloppy typing teaches a habit you then
 have to unlearn.
@@ -26,20 +26,21 @@ finger to use is highlighted on the hands](docs/play_en_L1.png)
 <td width="50%"><img src="docs/tutorial_en.png" alt="Keyboard tutorial showing which finger owns each key"></td>
 </tr>
 <tr>
-<td><img src="docs/result_en_L1.png" alt="Result screen with stars, weak keys and a two-hand verdict"></td>
+<td><img src="docs/result_en_L1.png" alt="Result screen with stars, weak keys and hand timing feedback"></td>
 <td><img src="docs/layout_warning_mn.png" alt="Wrong keyboard layout detected during a Mongolian lesson"></td>
 </tr>
 </table>
 
-## Why it works for beginners
+## Beginner-friendly design
 
 - **On-screen keyboard while you type.** The next key pulses, keys in the current lesson glow in
-  their finger colour, keys not yet taught stay dim. Looking down at your hands is the one habit
-  that caps people at ~30 wpm for life, so the keyboard lives on the screen instead.
+  their finger colour, keys not yet taught stay dim. The learner can follow the guidance without
+  looking down at their hands.
 - **Hand diagrams** on both sides, with the finger you should use highlighted.
 - **No time pressure while learning the keys.** In lessons 1–6 the word does not fall; it waits
   for you. Falling starts at lesson 7, slowly.
-- **Two new keys per lesson**, from `F J` / `Ө Р` to the full alphabet in 12 steps.
+- **Small groups of new keys**, from `F J` / `Ө Р` to the full alphabet in 12 English lessons
+  and 14 Mongolian lessons. The extra Mongolian drills cover `П К` and `Е Щ Ъ`.
 - **The unlock bar rises gradually** — 70% for lessons 1–4, 80% for 5–8, 85% after that — so a
   first attempt is not punished.
 - **Finger numbers printed on every key** (1 pinky … 4 index, T thumb), so the guidance does not
@@ -47,7 +48,8 @@ finger to use is highlighted on the hands](docs/play_en_L1.png)
 - **Adaptive weak-key practice.** Per-key hits and misses accumulate, and a generated drill
   concentrates repetition on *your* weakest keys, mixing synthetic reps with real words from
   lessons already passed.
-- **One-finger typing is detected** — see [how the hand check works](#how-the-hand-check-works).
+- **Hand alternation timing feedback** — see [how the hand check works](#how-the-hand-check-works).
+  It compares keystroke timing; it does not identify which hands or fingers were used.
 - **A reflex space after a word is accepted, not punished.** Experienced typists tap space after
   every word; that is correct habit, so it costs nothing. A space *inside* a word is still a
   mistake.
@@ -83,26 +85,31 @@ finger to use is highlighted on the hands](docs/play_en_L1.png)
 | 10 | V B N M | С М И Т | Bottom row, index fingers |
 | 11 | C X Z , . | Ё Ь Ч В Я Ю | Bottom row — every letter learned |
 | 12 | Shift, space, punctuation | Shift, зай, цэг | Sentences and capitals |
+| 13 | – | П К | Remaining right-pinky keys |
+| 14 | – | Е Щ Ъ | Complete the Mongolian alphabet |
+
+The spelling of `борщ` in the extra Mongolian drill follows the
+[official spelling dictionary](https://president.mn/wp-content/uploads/2018/06/HBUZ-Toli-2018-06-14-1.pdf).
 
 Stars: one for clearing the lesson's accuracy bar, two above the midpoint between that bar and
-100%, three at 97%+. A 13th tile on the lesson map is the generated weak-key drill, which unlocks
+100%, three at 97%+. The last tile on each lesson map is the generated weak-key drill, which unlocks
 after lesson 1 and never unlocks lessons itself — it is pure repetition.
+
+Existing lesson IDs and records stay intact. Students who completed the original Mongolian
+lesson 12 keep their stars and key statistics, and lesson 13 is available when they return.
 
 ## How the hand check works
 
-The game cannot see which finger you use; a keyboard only reports the character. But it can infer
-it from **timing**: someone using both hands correctly is markedly faster on alternating-hand
-pairs (`F` → `J`) than on same-hand pairs, because the hands move in parallel. Someone moving one
-finger to every key shows no such gap.
+The keyboard reports characters, not fingers. The game groups keystroke intervals by whether
+the keys belong to alternating hands (`F` → `J`) or the same hand, then compares their medians.
+The result screen reports an **alternation timing advantage**, not a verdict about finger use.
 
-So the game buckets each keystroke interval by hand pair, compares the medians, and nudges once if
-there is no alternation advantage. It discards intervals over 2s (thinking pauses) and under 20ms
-(key repeat), and **refuses to guess** below 8 samples per bucket — the result screen says "not
-enough typing to tell" rather than inventing a verdict.
+It discards intervals over 2s and under 20ms, and needs at least 8 samples per group. Otherwise
+it reports insufficient typing to compare. If no clear advantage appears, it gives one neutral
+reminder to keep both hands on the home row. This does not affect stars, accuracy or unlocking.
 
-Honest limitation: for a true beginner, keystroke intervals are dominated by *visual search time*,
-which swamps the hand-movement signal. This check becomes reliable once the learner is past
-hunting for keys.
+Searching for an unfamiliar key can dominate the timing, especially for a beginner. This signal
+cannot establish which fingers were used; a teacher still needs to observe hand placement.
 
 ## Download
 
@@ -234,7 +241,7 @@ every push; the badge at the top of this page reports the current result.
 It plays every lesson in both languages to completion, sweeps every practice mode and difficulty,
 and asserts the behaviour that matters for beginners: a wrong keyboard layout or a reflex space is
 never counted as a mistake, a mid-word space still is, each student's progress stays separate, the
-adaptive drill targets keys the learner actually misses, the two-hand check stays silent when it
+adaptive drill targets keys the learner actually misses, the hand timing comparison stays silent when it
 has too little data, and a corrupted save file is repaired rather than crashing the game. It also
 verifies that every lesson item is typeable on that language's keyboard layout and only uses keys
 the curriculum has already introduced.
@@ -252,13 +259,16 @@ neon-type-defender/
 ├── docs/                 # screenshots used by this README
 ├── src/
 │   ├── main.py
+│   ├── curriculum.py
+│   ├── ui_text.py
 │   └── words_mn.txt
 ├── tests/
 │   └── test_game.py
 └── .gitignore
 ```
 
-A single-file game in `src/main.py`, built on pygame with no other dependencies. It is organised
+The game loop and rendering live in `src/main.py`, with lessons in `src/curriculum.py` and
+translations in `src/ui_text.py`. It uses pygame with no other dependencies and is organised
 as a state machine (`profile → menu → countdown → playing → paused → result`), with `TypingGame`
 owning the loop and small classes for the falling words, word bank, score keeping, generated
 sounds and visual effects. Source comments are written in Mongolian.
@@ -282,7 +292,8 @@ LGPL-2.1. To use a different pygame version, run the game from source instead.
 **Neon Type Defender** — Англи болон Монгол Кирилл дээр харахгүйгээр бичиж сурах тоглоом. 10-12
 насны, keyboard-той анх танилцаж байгаа хүүхдэд зориулсан.
 
-- **Хичээл тутам ердөө 2 шинэ товч** — `Ө Р`-ээс бүх үсэг хүртэл 12 шат
+- **Хичээл бүр цөөн шинэ товч** — Англи 12, Монгол 14 хичээлтэй. `Ө Р`-ээс эхлээд
+  `П К`, `Е Щ Ъ` хүртэл Монгол гарын 35 үсгийг бүгдийг дадлагажуулна
 - **Дэлгэц дээр keyboard**: дараа дарах товч анивчиж, дарах хуруу тодорно. Гар доош харах
   шаардлагагүй тул зөв дадал эхнээсээ тогтоно
 - **1-6 хичээлд үг унахгүй**, зогсож хүлээнэ. 7-оос аажмаар унаж эхэлнэ
@@ -290,7 +301,8 @@ LGPL-2.1. To use a different pygame version, run the game from source instead.
 - **Товч бүр дээр хурууны дугаар** (1 чигчий … 4 долоовор, T эрхий) — өнгө ялгаж хардаггүй
   хүүхэд ч ойлгоно
 - **Сул товчны адаптив дасгал** — хамгийн их алддаг товчнууд дээр давталтыг төвлөрүүлнэ
-- **Нэг хуруугаар бичиж байгааг** цохилтын хугацаагаар мэдэж, зөөлөн сануулна
+- **Гар солих хэмнэлийг** цохилтын хугацаагаар харьцуулна. Яг ямар хуруугаар бичсэнийг
+  мэдэхгүй тул хурууны хэрэглээг баттай дүгнэхгүй
 - **Гарын хэл буруу байхыг** мэдээд алдаа гэж тооцохгүй, `Win + Space` (Mac: `Ctrl + Space`)
   дарахыг заана
 - **Сурагч тус бүрийн профайл** (12 нэр, хулганаар сонгоно) — нэг компьютерийг анги хуваан

@@ -25,22 +25,23 @@ green run.
 
 ## The most useful contributions
 
-**A new language.** This is the highest-value change. A language needs four things, all in
-`src/main.py`:
+**A new language.** This is the highest-value change. A language needs four things:
 
-1. An entry in `UI_TEXT` with every key translated — the tests assert that both languages define
+1. An entry in `UI_TEXT` in `src/ui_text.py` with every key translated — the tests assert that both languages define
    exactly the same set of keys, so a missing string fails CI.
-2. A keyboard layout in `KEYBOARD_ROWS` describing the physical rows, plus the two home keys in
+2. A keyboard layout in `KEYBOARD_ROWS` in `src/main.py` describing the physical rows, plus the two home keys in
    `HOME_KEYS`.
 3. A finger map so every letter resolves to a finger (see `MN_KEY_TO_FINGER` for the pattern).
-4. A 12-lesson course in `TRAINING_LESSONS` that introduces about two keys per lesson.
+4. A course in `TRAINING_LESSONS` in `src/curriculum.py` that adds small groups of keys and
+   practices every letter. Keep existing lesson IDs stable when extending a course.
 
 After changing any of those, run `python tools/export_curriculum.py` to refresh
 `data/curriculum.json`. That file mirrors the curriculum for front-ends that cannot import
-pygame; the tests fail if it drifts from `src/main.py`.
+pygame; the tests fail if it drifts from the Python definitions.
 
 The tests check that every lesson item is typeable on that layout, that every character maps to a
-finger, and that no drill uses a key the course has not introduced yet. Please have a native
+finger, that every alphabet letter is introduced and practiced, and that no drill uses a key
+the course has not introduced yet. Please have a native
 speaker check any word lists.
 
 **Reviewing the Mongolian word lists.** The lessons were written without a native speaker's

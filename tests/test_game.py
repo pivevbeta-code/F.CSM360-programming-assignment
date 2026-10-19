@@ -149,6 +149,9 @@ def check_no_horizontal_overflow(game, label):
         for rect, cap, finger in row:
             if rect.left < 0 or rect.right > main.WIDTH or rect.bottom > main.HEIGHT:
                 failures.append(f"{label}: key {cap} rect {rect} outside window")
+    for rect, index in game.training_lesson_button_rects():
+        if rect.colliderect(game.training_lesson_rect()):
+            failures.append(f"{label}: lesson {index + 1} overlaps the lesson description")
     space = game.space_key_rect()
     if space.bottom > main.HEIGHT:
         failures.append(f"{label}: space bar {space} below window")
@@ -193,6 +196,16 @@ def check_lesson_data():
                             f"{language} L{number} ('{lesson['title']}'): item '{item}' uses "
                             f"'{ch}' before it is introduced"
                         )
+
+        layout_letters = {key.casefold() for keys, _ in main.KEYBOARD_ROWS[language]
+                          for key in keys if key.isalpha()}
+        practiced = {ch.casefold() for lesson in lessons for item in lesson["items"]
+                     for ch in item if ch.isalpha()}
+        for label, letters in (("introduced", taught), ("practiced", practiced)):
+            missing = layout_letters - letters
+            if missing:
+                failures.append(f"{language}: letters never {label}: {' '.join(sorted(missing))}")
+        notes.append(f"{language}: curriculum covers all {len(layout_letters)} keyboard letters")
 
 
 def check_ui_text_parity():
@@ -302,14 +315,14 @@ def check_capitals_lesson_still_strict():
         game.select_language(language)
         lessons = main.TRAINING_LESSONS[language]
         game.progress[language]["unlocked"] = len(lessons)
-        game.training_lesson_index = len(lessons) - 1
+        game.training_lesson_index = next(index for index, lesson in enumerate(lessons) if lesson["sentence"])
         game.start_game(language)
         if not game.needs_exact_case():
             failures.append(
-                f"{language} L{len(lessons)} teaches capitals but does not require exact case"
+                f"{language} sentence lesson teaches capitals but does not require exact case"
             )
         else:
-            notes.append(f"{language} L{len(lessons)}: capitals still require Shift")
+            notes.append(f"{language} sentence lesson: capitals still require Shift")
 
 
 def check_key_stats_cleared_after_merge():
@@ -389,8 +402,63 @@ def check_profile_key_stats_isolated():
     notes.append("switching student clears the previous child's session key stats")
 
 
+def check_sentence_knockback():
+    """Slow correct typing must not keep a sentence safe indefinitely."""
+    game = main.TypingGame()
+    game.select_profile(0)
+    for language in ("en", "mn"):
+        for difficulty in ("easy", "normal", "hard"):
+            game.practice_mode = "sentences"
+            game.difficulty = difficulty
+            game.start_game(language)
+            press(game, "", pygame.K_RETURN)
+            run_frames(game, 3)
+            word = game.words[0]
+            label = f"{language} sentences {difficulty}"
+            word.y = main.DANGER_LINE - 150
+            start_y = word.y
+            type_char(game, word.remaining[0])
+            expected_push = 2 if difficulty == "hard" else 3
+            if abs(word.y - (start_y - expected_push)) > 0.001:
+                failures.append(f"{label}: correct-key knockback is not visible")
+            start_y = word.y
+            wrong = "as" if language == "en" else "ас"
+            type_char(game, next(ch for ch in wrong if ch != word.remaining[0].lower()))
+            expected_pull = {"easy": 0, "normal": 7, "hard": 12}[difficulty]
+            if abs(word.y - (start_y + expected_pull)) > 0.001:
+                failures.append(f"{label}: mistake pull is too strong")
+            word.y = main.DANGER_LINE - word.speed * 4
+            lives = game.score.lives
+            for _ in range(8):
+                type_char(game, word.remaining[0])
+                run_frames(game, 60)
+                if word not in game.words:
+                    break
+            if game.score.lives != lives - 1:
+                failures.append(f"{label}: slow correct typing prevented losing a life")
+            else:
+                notes.append(f"{label}: slow correct typing can still lose a life")
+
+
+def check_course_extension():
+    """Old Mongolian completions must keep their records and reach the new keys."""
+    for stars, expected in ((3, 13), (0, 12), ("bad", 12)):
+        record = {"accuracy": 100, "stars": stars, "runs": 2}
+        keys = {"ө": {"hits": 12, "misses": 2}}
+        saved = {
+            "en": {"unlocked": 12, "best": {"l12": record}},
+            "mn": {"unlocked": 12, "best": {"l12": record}, "keys": keys},
+        }
+        progress = main.sanitize_progress(saved)
+        if progress["mn"]["unlocked"] != expected or progress["en"]["unlocked"] != 12:
+            failures.append(f"old completion unlock changed incorrectly: {progress}")
+        if progress["mn"]["best"]["l12"] != record or progress["mn"]["keys"] != keys:
+            failures.append("extending the course lost old stars, runs or key statistics")
+    notes.append("old Mongolian completions keep their records and unlock lesson 13")
+
+
 def check_curriculum_export():
-    """data/curriculum.json must still match the lessons in src/main.py.
+    """data/curriculum.json must still match the Python curriculum definitions.
 
     The JSON is a mirror for other front-ends, so a lesson edit that forgets to
     re-run tools/export_curriculum.py has to fail here rather than ship a stale
@@ -436,6 +504,8 @@ def main_test():
     check_language_detection()
     check_profile_language()
     check_profile_key_stats_isolated()
+    check_sentence_knockback()
+    check_course_extension()
 
     game = main.TypingGame()
     notes.append(f"sound enabled={game.sound.enabled}")
@@ -455,6 +525,17 @@ def main_test():
             game.state = "menu"
             shot(game, f"menu_{language}_{practice}")
             check_no_horizontal_overflow(game, f"menu_{language}_{practice}")
+        game.practice_mode = "training"
+        game.progress[language]["unlocked"] = len(main.TRAINING_LESSONS[language])
+        game.set_training_lesson(0)
+        press(game, "", pygame.K_DOWN)
+        rects = dict((index, rect) for rect, index in game.training_lesson_button_rects())
+        selected = rects[game.training_lesson_index]
+        if selected.left != rects[0].left or selected.top <= rects[0].top:
+            failures.append(f"{language}: DOWN did not select the tile below")
+        press(game, "", pygame.K_UP)
+        if game.training_lesson_index != 0:
+            failures.append(f"{language}: UP did not return to the first tile")
         game.state = "tutorial"
         shot(game, f"tutorial_{language}")
 
@@ -463,7 +544,8 @@ def main_test():
         game.select_language(language)
         game.practice_mode = "training"
         lessons = main.TRAINING_LESSONS[language]
-        for index in ([0, 6, 11] if QUICK else range(len(lessons))):
+        indices = [0, 6] + list(range(11, len(lessons))) if QUICK else range(len(lessons))
+        for index in indices:
             game.progress[language]["unlocked"] = len(lessons)  # unlock for testing
             ok = game.set_training_lesson(index)
             if not ok:
@@ -477,7 +559,7 @@ def main_test():
                 shot(game, f"countdown_{language}_L{index + 1}")
             press(game, "", pygame.K_RETURN)  # skip countdown
             run_frames(game, 3)
-            if index in (0, 4, 7, 11):
+            if index in (0, 4, 7, 11) or index >= 12:
                 shot(game, f"play_{language}_L{index + 1}")
             calm = game.calm_lesson()
             expect_hover = not lessons[index].get("fall", True)
@@ -488,7 +570,7 @@ def main_test():
             play_until_done(game, f"{language} L{index + 1}", mistakes=4 if index == 0 else 0)
             if game.state != "game_over":
                 failures.append(f"{language} L{index + 1}: ended in state {game.state}")
-            if index in (0, 11):
+            if index in (0, 11) or index >= 12:
                 shot(game, f"result_{language}_L{index + 1}")
             # pause screen render
             saved = game.state
@@ -827,7 +909,7 @@ def main_test():
     if game.state != "game_over":
         failures.append("mn boost fallback did not finish")
 
-    # ---- two-hand timing detection ----
+    # ---- hand timing comparison ----
     if main.median([]) != 0.0 or main.median([5]) != 5.0 or main.median([1, 3]) != 2.0:
         failures.append("median helper wrong")
     game.select_language("en")
@@ -837,19 +919,19 @@ def main_test():
     game.start_game("en")
     if game.uses_both_hands() is not None:
         failures.append("uses_both_hands should be None with no samples")
-    # Simulate a proper typist: alternating hands fast, same hand slow.
+    # Alternating-key intervals are faster than same-hand-key intervals.
     game.hand_intervals = {"alt": [90] * 10, "same": [200] * 10}
     if game.uses_both_hands() is not True:
-        failures.append("two-hand detection failed for a proper typist")
-    # Simulate one-finger pecking: no advantage for alternating hands.
+        failures.append("hand timing missed an alternation advantage")
+    # Uniform intervals provide no alternation advantage.
     game.hand_intervals = {"alt": [400] * 10, "same": [410] * 10}
     if game.uses_both_hands() is not False:
-        failures.append("two-hand detection failed to flag one-finger typing")
+        failures.append("hand timing reported an advantage for uniform intervals")
     # Not enough samples must stay undecided.
     game.hand_intervals = {"alt": [90] * 3, "same": [200] * 3}
     if game.uses_both_hands() is not None:
-        failures.append("two-hand detection decided on too few samples")
-    notes.append("two-hand detection: proper=True, pecking=False, sparse=None")
+        failures.append("hand timing decided on too few samples")
+    notes.append("hand timing: advantage=True, uniform=False, sparse=None")
     # the nudge fires at most once
     game.hand_intervals = {"alt": [400] * 10, "same": [410] * 10}
     game.two_hand_nudged = False
@@ -883,7 +965,7 @@ def main_test():
                 game.update(1 / 60)
                 continue
             hand = hand_of(ch)
-            # A real touch typist: fast when the hands alternate, slower on one hand.
+            # Simulate faster intervals between keys assigned to opposite hands.
             if hand and prev_hand[0]:
                 clock_ms[0] += 80 if hand != prev_hand[0] else 220
             else:
@@ -895,15 +977,15 @@ def main_test():
         if alt_n == 0 or same_n == 0:
             failures.append(f"real typing produced no timing samples (alt={alt_n}, same={same_n})")
         elif game.uses_both_hands() is not True:
-            failures.append(f"end-to-end two-hand detection wrong: verdict={game.uses_both_hands()} "
+            failures.append(f"end-to-end hand timing comparison wrong: verdict={game.uses_both_hands()} "
                             f"alt={alt_n}@{main.median(game.hand_intervals['alt'])}ms "
                             f"same={same_n}@{main.median(game.hand_intervals['same'])}ms")
         else:
-            notes.append(f"end-to-end detection from real keystrokes: alt={alt_n} samples "
+            notes.append(f"end-to-end timing from simulated keystrokes: alt={alt_n} samples "
                          f"@{main.median(game.hand_intervals['alt'])}ms, same={same_n} "
-                         f"@{main.median(game.hand_intervals['same'])}ms -> both hands")
+                         f"@{main.median(game.hand_intervals['same'])}ms -> alternation advantage")
 
-        # And the same path, typed one-fingered (uniform intervals), must be flagged.
+        # The same path with uniform intervals must show no advantage.
         game.start_game("en")
         press(game, "", pygame.K_RETURN)
         run_frames(game, 2)
@@ -912,13 +994,13 @@ def main_test():
             if ch is None:
                 game.update(1 / 60)
                 continue
-            clock_ms[0] += 500  # one finger travelling to every key: uniformly slow
+            clock_ms[0] += 500  # uniformly slow intervals
             type_char(game, ch)
             game.update(1 / 60)
         if game.uses_both_hands() is not False:
-            failures.append("one-finger typing pattern was not flagged end-to-end")
+            failures.append("uniform timing incorrectly showed an alternation advantage")
         else:
-            notes.append("one-finger pattern flagged end-to-end")
+            notes.append("uniform timing showed no alternation advantage")
     finally:
         pygame.time.get_ticks = real_get_ticks
 
