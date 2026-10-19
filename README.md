@@ -272,6 +272,9 @@ all genuinely useful — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 MIT — see [LICENSE](LICENSE).
 
+The release binaries bundle [pygame](https://github.com/pygame/pygame), which is licensed under
+LGPL-2.1. To use a different pygame version, run the game from source instead.
+
 ---
 
 ## Монголоор
